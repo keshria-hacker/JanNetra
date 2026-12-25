@@ -1,6 +1,7 @@
 #!/bin/sh
 # Nightly backup. Cron example: 0 2 * * * /opt/jannetra/server/deploy/backup.sh
 set -e
+umask 077
 cd "$(dirname "$0")/.."
 OUT=${1:-/var/backups/jannetra}/$(date +%F)
 mkdir -p "$OUT"

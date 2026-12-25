@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import { build } from './server.js';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -5,7 +6,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jn-'));
-const app = await build({ DB_FILE: `${dir}/t.db`, UPLOAD_DIR: `${dir}/up`, JWT_SECRET: 'x', ADMIN_KEY: 'adm', FLAG_THRESHOLD: '3', FLAG_MIN_AGE_HOURS: '0', REPORTS_PER_HOUR: '5', SIGNUPS_PER_HOUR: '100' });
+const app = await build({ REVIEW_FIRST: '0', DB_FILE: `${dir}/t.db`, UPLOAD_DIR: `${dir}/up`, JWT_SECRET: 'x', ADMIN_KEY: 'adm', FLAG_THRESHOLD: '3', FLAG_MIN_AGE_HOURS: '0', REPORTS_PER_HOUR: '5', SIGNUPS_PER_HOUR: '100' });
 await app.listen({ port: 0 });
 const base = `http://127.0.0.1:${app.server.address().port}`;
 const j = async (m, p, b, t, extra = {}) => {
@@ -51,11 +52,17 @@ await j('POST', `/admin/reports/${id}`, { status: 2, officialResponse: 'Notice s
 const one = (await j('GET', `/v1/reports/${id}`, null, a.accessToken)).d;
 assert.equal(one.status, 2); assert.equal(one.officialResponse, 'Notice served.'); ok('admin status + response');
 
-const fd = new FormData(); fd.append('file', new Blob([Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3])], { type: 'image/jpeg' }), 'a.jpg');
+const jpeg = await sharp({ create: { width: 8, height: 8, channels: 3, background: 'white' } })
+  .withMetadata().jpeg().toBuffer();
+const fd = new FormData(); fd.append('file', new Blob([jpeg], { type: 'image/jpeg' }), 'a.jpg');
 const up = await fetch(base + '/v1/media', { method: 'POST', headers: { authorization: `Bearer ${a.accessToken}` }, body: fd });
 const m = await up.json(); assert.equal(up.status, 201); assert.equal(m.sha256.length, 64);
+assert.equal((await fetch(base + '/media/' + m.mediaId + '.jpg')).status, 404);
 const c2 = await j('POST', '/v1/reports', { city: 'Mumbai', category: 'Traffic', whenText: 'Just now', body: 'Toll booth takes double and gives no receipt at all.', mediaId: m.mediaId, evidenceHash: m.sha256 }, a.accessToken);
 assert.ok(c2.d.photoUrl); assert.equal((await fetch(base + c2.d.photoUrl)).status, 200); ok('media upload + fetch');
+const saved = Buffer.from(await (await fetch(base + c2.d.photoUrl)).arrayBuffer());
+assert.equal((await sharp(saved).metadata()).exif, undefined);
+assert.equal(c2.d.evidenceHash, m.sha256);
 const bad = new FormData(); bad.append('file', new Blob(['hello'], { type: 'text/plain' }), 'a.txt');
 assert.equal((await fetch(base + '/v1/media', { method: 'POST', headers: { authorization: `Bearer ${a.accessToken}` }, body: bad })).status, 415); ok('rejects non-images');
 
@@ -80,7 +87,7 @@ const rest = (await j('GET', `/v1/reports?limit=20&before=${first.nextCursor}`, 
 assert.equal(new Set([...first.items, ...rest.items].map((x) => x.id)).size, 6); ok('pages skip nothing');
 assert.equal((await j('GET', '/v1/reports?city=Delhi&city=Mumbai', null, p2.accessToken)).s, 200); ok('odd query strings are safe');
 
-const upload = async (u) => { const f = new FormData(); f.append('file', new Blob([Buffer.from([0xff, 0xd8, 0xff, 9])], { type: 'image/jpeg' }), 'x.jpg');
+const upload = async (u) => { const f = new FormData(); f.append('file', new Blob([jpeg], { type: 'image/jpeg' }), 'x.jpg');
   return (await fetch(base + '/v1/media', { method: 'POST', headers: { authorization: `Bearer ${u.accessToken}` }, body: f })).json(); };
 const p3 = await user(), ph = await upload(p3), withPhoto = (await post(p3, { mediaId: ph.mediaId })).d;
 await j('POST', `/admin/reports/${withPhoto.id}`, { hidden: 1 }, null, { 'x-admin-key': 'adm' });
@@ -105,4 +112,41 @@ const codes = [];
 for (let i = 0; i < 4; i++) codes.push((await q.inject({ method: 'POST', url: '/v1/auth/anonymous', headers: { authorization: `Bearer fake${i}` } })).statusCode);
 assert.deepEqual(codes, [201, 201, 201, 429]); ok('sign-up limit cannot be dodged with fake headers');
 await q.close();
+
+const held = await build({ DB_FILE: dir + '/held.db', UPLOAD_DIR: dir + '/held', ADMIN_KEY: 'admin' });
+const createUser = async () => (await held.inject({ method:'POST', url:'/v1/auth/anonymous' })).json();
+const alice = await createUser(), bob = await createUser();
+const asUser = u => ({ authorization: 'Bearer ' + u.accessToken });
+const team = { 'x-admin-key': 'admin' };
+const requestId = crypto.randomUUID();
+const pending = await held.inject({ method:'POST', url:'/v1/reports', headers:asUser(alice),
+  payload: { city:'Delhi', category:'Police', whenText:'Today', body, requestId, freshAlias:true } });
+assert.equal(pending.statusCode, 201);
+const replay = await held.inject({ method:'POST', url:'/v1/reports', headers:asUser(alice),
+  payload: { city:'Delhi', category:'Police', whenText:'Today', body, requestId, freshAlias:true } });
+assert.equal(replay.json().id, pending.json().id);
+assert.equal(replay.statusCode, 200);
+
+for (const url of ['/v1/reports/1','/v1/reports/1/comments']) {
+  assert.equal((await held.inject({ url, headers:asUser(bob) })).statusCode, 404);
+}
+assert.equal((await held.inject({ url:'/v1/stats', headers:asUser(bob) })).json().total, 0);
+const queue = async (show='todo') => (await held.inject({ url:'/admin/queue?show='+show, headers:team })).json();
+const [row] = await queue();
+assert.equal(row.hidden, 1);
+for (const field of ['userId','alias','createdAt']) assert.ok(!(field in row));
+const change = payload => held.inject({ method:'POST', url:'/admin/reports/1', headers:team, payload });
+assert.equal((await change({ status:8, hidden:0 })).statusCode, 400);
+assert.equal((await change({ officialResponse:'Review pending' })).statusCode, 200);
+assert.equal((await queue()).length, 1);
+assert.equal((await change({ hidden:0, revision:row.revision })).statusCode, 409);
+assert.equal((await change({ status:1, hidden:0 })).statusCode, 200);
+assert.equal((await queue()).length, 0);
+assert.equal((await queue('visible')).length, 1);
+assert.equal((await held.inject({method:'POST',url:'/admin/reports/1/ban',headers:team})).statusCode,200);
+assert.equal((await change({ hidden:0 })).statusCode,409);
+assert.equal((await queue('visible')).length,0);
+await held.close();
+ok('review-first visibility, minimized queue, validation and ban');
+
 await app.close(); console.log('\nall server tests passed');

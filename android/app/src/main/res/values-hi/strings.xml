@@ -33,7 +33,7 @@
     <string name="new_name">नया नाम</string>
     <string name="allow_comments">टिप्पणियों की अनुमति दें</string>
     <string name="send_report">रिपोर्ट भेजें</string>
-    <string name="you_alias">आपका गुमनाम नाम</string>
+    <string name="you_alias">आपका सार्वजनिक उपनाम</string>
     <string name="sec_settings">सेटिंग</string>
     <string name="theme">थीम</string>
     <string name="th_auto">ऑटो</string>
@@ -58,4 +58,12 @@
     <string name="your_report">आपकी रिपोर्ट (%1$d पुष्टि)</string>
     <string name="done">हो गया</string>
     <string name="preparing_photo">फ़ोटो तैयार हो रही है</string>
+    <string name="remove_photo">फ़ोटो हटाएँ</string>
+    <string name="demo_saved">सिर्फ़ डेमो में सहेजा गया। कुछ नहीं भेजा गया।</string>
+    <string name="public_note">पूरी रिपोर्ट और फ़ोटो इस उपनाम से सार्वजनिक हो सकती हैं। ऐप की प्रक्रिया बंद होने पर अधूरा मसौदा मिट जाएगा।</string>
+    <string name="safe_note">नाम, पता या बैज नंबर न लिखें। बोलकर लिखने पर आवाज़ किसी और सेवा को भेजी जा सकती है।</string>
+    <string name="alias_note">एक ही उपनाम वाली पोस्ट को जोड़ा जा सकता है। उपनाम बदलने के बाद भी सर्वर आपका खाता पहचान सकता है।</string>
+    <string name="sent_ok">रिपोर्ट मिल गई। समीक्षा की जानकारी सूचनाओं में देखें।</string>
+    <string name="fresh_alias">इस रिपोर्ट के लिए नया उपनाम</string>
+    <string name="retry_feed">फिर कोशिश करें</string>
 </resources>

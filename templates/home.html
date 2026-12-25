@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+{% block main %}
+<section class="hero"><div class="intro">
+<small>Citizen reporting platform</small>
+<h1>Speak up about<br>corruption<em>.</em></h1>
+<p>Report bribery, misuse of public funds or abuse of power. Share what you witnessed without giving your name.</p>
+<div class="actions"><a class="button" href="/report">File a report <span>→</span></a><a class="link" href="/register">View public register →</a></div>
+</div><img src="/civic.svg" width="560" height="470" alt=""></section>
+<section id="process"><h2>How it works</h2>
+<div class="steps">
+{% for title,detail in [('File a report','Describe what happened. Leave out names, contact details and anything that could identify you.'),('Private review','A reviewer checks the encrypted submission and decides whether the facts can be verified.'),('Public record','Only a reviewed summary can appear in the register. Use your private code to check the status.')] %}
+<article><small>0{{ loop.index }} /</small><h3>{{title}}</h3><p>{{detail}}</p></article>
+{% endfor %}
+</div></section>
+<section id="privacy"><h2>Privacy and safety</h2>
+<details open><summary>Can I be identified?</summary><p>Possibly. Your device, network provider and hosting service may record your visit. Your account of events could also identify you. Avoid using a monitored device. This site cannot guarantee anonymity.</p></details>
+<details><summary>What does JanNetra keep?</summary><p>The server receives your text and encrypts it for reviewers before saving it. It keeps a hash of your tracking code and temporarily uses a coded network address to limit spam. Pending reports remain until reviewers publish or remove them. Backups may persist. There are no analytics or advertising cookies.</p></details>
+<details><summary>Does this start an official investigation?</summary><p>No. JanNetra is independent. It cannot provide emergency assistance, legal protection or a guarantee of publication.</p></details></section>
+{% endblock %}

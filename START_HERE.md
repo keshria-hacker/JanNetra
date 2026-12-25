@@ -6,11 +6,10 @@
     demos/     the earlier web demos (open in a browser; sample data only, not connected to the server)
     .github/   builds the APK on GitHub
 
-Status: the server is tested and runs. The Android app has NOT been compiled yet, because Google's libraries were not
-available where it was written. Your first build (path A or C) is that test. If it fails, see "If something breaks".
+The Android and Node components share a community feed. The separate private web reporting service has its own setup in README.md. Use fictional reports during development.
 
 ## Path A: see the app with sample data (no server)
-1. Install Android Studio from developer.android.com/studio and accept the SDK downloads.
+1. For sample data, clear the apiBaseUrl value in android/gradle.properties locally or build with `bash gradlew assembleDebug -PapiBaseUrl=`. Install Android Studio from developer.android.com/studio and accept the SDK downloads.
 2. File > Open > choose the **android** folder (not the top folder). Wait for "Gradle sync finished". The first time takes several minutes.
 3. If it offers to upgrade the Android Gradle plugin, say no until the app has built once.
 4. Make a phone: Device Manager > Create device > any Pixel > a recent system image. Or plug in your own phone (below).
@@ -22,18 +21,19 @@ Your own phone: Settings > About phone > tap "Build number" 7 times. Then Develo
 1. Install Node.js 22 LTS from nodejs.org.
 2. Open a terminal in the **server** folder.
 
-       npm install
+       npm ci
        cp .env.example .env        (Windows: copy .env.example .env)
        npm test
+       # Set ADMIN_KEY and JWT_SECRET in .env before starting. Use distinct random values.
        npm start
 
-   You should see "JanNetra server on port 8787". Keep this window open. Edit .env and set your own JWT_SECRET and ADMIN_KEY.
-3. Tell the app where the server is. In `android/gradle.properties` add ONE line:
+   You should see "JanNetra server on port 8787". Keep this window open. Placeholder keys do not enable moderation. Keep the server on loopback.
+3. Tell the app where the server is. In `android/gradle.properties` set the existing apiBaseUrl line:
    - Emulator: `apiBaseUrl=http://10.0.2.2:8787/`
    - Phone on USB: `apiBaseUrl=http://127.0.0.1:8787/` and run `adb reverse tcp:8787 tcp:8787` (again after each replug).
      adb is in the Android SDK folder under platform-tools.
 4. In Android Studio press "Sync Now", then Run.
-5. Post a report in the app, then open http://localhost:8787/admin on your computer, enter ADMIN_KEY, press Load, and press Verify.
+5. Post a report in the app, then open http://localhost:8787/admin on your computer, enter ADMIN_KEY and open the queue. Check the content, select Verified, then press Publish and confirm. Saving status alone keeps the submission private.
    Pull down on the app's feed: the status changes. That is the whole loop working.
 
 Plain http works only in debug builds. A release build needs an https server (docs/SERVER_SPEC.md, section 9).
@@ -71,7 +71,7 @@ Debug builds of Compose apps are slow. In Android Studio open Build Variants and
 | Kotlin compile error | Copy the first error with its file and line into an AI tool, with that file, and ask for the smallest fix. |
 | App shows "No connection" | Is the server window still open? Right address for emulator or phone? Did you sync after editing gradle.properties? |
 | `npm start` says .env not found | Make the .env file (step 2). |
-| npm install fails on better-sqlite3 | Use Node 22 LTS, then delete node_modules and run npm install again. |
+| npm ci fails on better-sqlite3 | Use Node 22 LTS, then delete node_modules and run npm ci again. |
 | Port 8787 in use | Set PORT=8790 in .env and use the same number in apiBaseUrl. |
 | Cannot take screenshots | That is the privacy setting. You tab > turn off "Block screenshots". |
 

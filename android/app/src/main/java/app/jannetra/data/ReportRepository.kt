@@ -50,7 +50,7 @@ class FakeReportRepository : ReportRepository {
     override suspend fun create(n: NewReport): Boolean {
         val r = Report(
             id = System.currentTimeMillis(),
-            alias = n.alias, city = n.city, category = n.category, whenText = n.whenText,
+            alias = if (n.freshAlias) Alias.create() else n.alias, city = n.city, category = n.category, whenText = n.whenText,
             title = n.body.split('.', '!', '?', '\n').first().trim().take(90),
             body = n.body,
             office = n.office.ifBlank { null },

@@ -164,7 +164,14 @@ fun FeedScreen(vm: AppViewModel, onOpen: (Long) -> Unit) {
                     )
                 }
             }
-            if (items.isEmpty() && !loading) {
+            if (offline && !loading) {
+                item(key = "retry") {
+                    TextButton(onClick = vm::refresh, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.retry_feed))
+                    }
+                }
+            }
+            if (items.isEmpty() && !loading && !offline) {
                 item(key = "empty", contentType = "empty") {
                     Text(
                         stringResource(R.string.empty_feed), color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -251,7 +258,11 @@ fun ReportRow(r: Report, onOpen: () -> Unit, onConfirm: () -> Unit, modifier: Mo
 
 fun copyText(ctx: Context, text: String) {
     val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    cm.setPrimaryClip(ClipData.newPlainText("JanNetra", text))
+    val clip = ClipData.newPlainText("JanNetra", text)
+    clip.description.extras = android.os.PersistableBundle().apply {
+        putBoolean("android.content.extra.IS_SENSITIVE", true)
+    }
+    cm.setPrimaryClip(clip)
 }
 
 fun shareText(ctx: Context, text: String) {
@@ -296,7 +307,8 @@ fun DetailSheet(id: Long, vm: AppViewModel, p: UserPrefs, say: (String) -> Unit,
     val ctx = LocalContext.current
     val key = id.toString()
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    var draft by rememberSaveable(id) { mutableStateOf("") }
+    var posting by remember(id) { mutableStateOf(false) }
+    var draft by remember(id) { mutableStateOf("") }
     val shareLine = "${report.title} (JanNetra)"
     val rtiMsg = stringResource(R.string.rti_copied)
 
@@ -382,15 +394,21 @@ fun DetailSheet(id: Long, vm: AppViewModel, p: UserPrefs, say: (String) -> Unit,
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(
-                            value = draft,
+                            value = draft, enabled = !posting,
                             onValueChange = { if (it.length <= 300) draft = it },
-                            placeholder = { Text(stringResource(R.string.comment_as, p.alias)) },
+                            placeholder = { Text(stringResource(R.string.comment_as, if (report.mine) report.alias else p.alias)) },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                         )
                         TextButton(
-                            onClick = { vm.comment(id, draft.trim()); draft = "" },
-                            enabled = draft.isNotBlank(),
+                            onClick = {
+                                posting = true
+                                vm.comment(id, draft.trim()) { ok ->
+                                    posting = false
+                                    if (ok) draft = ""
+                                }
+                            },
+                            enabled = !posting && draft.isNotBlank(),
                         ) { Text(stringResource(R.string.post)) }
                     }
                 }

@@ -21,6 +21,7 @@ import retrofit2.http.*
 @Serializable data class CommentReq(val text: String)
 @Serializable data class MediaDto(val mediaId: String, val sha256: String)
 @Serializable data class CreateReq(
+    val requestId: String, val freshAlias: Boolean,
     val city: String, val category: String, val whenText: String, val body: String,
     val office: String? = null, val amount: String? = null, val mediaId: String? = null,
     val evidenceHash: String? = null, val commentsOpen: Boolean = true,

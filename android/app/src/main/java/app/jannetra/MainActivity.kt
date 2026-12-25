@@ -23,6 +23,7 @@ class MainActivity : ComponentActivity() {
         installSplashScreen().setKeepOnScreenCondition { vm.prefs.value == null }
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         // Blocks screenshots, screen recording and the recent-apps preview. Can be turned off in You.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {

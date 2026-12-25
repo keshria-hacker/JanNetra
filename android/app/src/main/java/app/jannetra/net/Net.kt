@@ -23,10 +23,11 @@ object Net {
             .addConverterFactory(json.asConverterFactory("application/json; charset=UTF-8".toMediaType()))
             .build()
 
-    fun authApi(baseUrl: String): Api = retrofit(baseUrl, OkHttpClient()).create(Api::class.java)
+    fun authApi(baseUrl: String): Api = retrofit(baseUrl, OkHttpClient.Builder().followRedirects(false).build()).create(Api::class.java)
 
     fun api(baseUrl: String, session: Session): Api {
         val client = OkHttpClient.Builder()
+            .followRedirects(false)
             .addInterceptor(AuthInterceptor(session))
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
@@ -37,23 +38,35 @@ object Net {
 
 /**
  * An anonymous account: no phone number, no email. The server hands out a random name and tokens.
- * Tokens live in app-private storage. For extra safety wrap them with the Android Keystore (see SERVER_SPEC.md).
+ * Tokens are encrypted using an Android Keystore key and bound to the configured service.
  */
-class Session(ctx: Context, baseUrl: String) {
+class Session(ctx: Context, private val baseUrl: String) {
     private val sp = ctx.getSharedPreferences("session", Context.MODE_PRIVATE)
     private val auth = Net.authApi(baseUrl)
 
+    private var cached: String? = null
+
+    private fun read(name: String): String? {
+        val encrypted = sp.getString("sealed_$name", null)
+        if (encrypted != null) return TokenCipher.decrypt("$baseUrl/$name", encrypted)
+        // Upgrade legacy sessions on first use without invalidating the account.
+        val legacy = sp.getString(name, null) ?: return null
+        val sealedValue = TokenCipher.encrypt("$baseUrl/$name", legacy)
+        check(sp.edit().putString("sealed_$name", sealedValue).remove(name).commit())
+        return legacy
+    }
+
     fun alias(): String? = sp.getString("alias", null)
     fun setAlias(a: String) { sp.edit().putString("alias", a).apply() }
-    fun clear() { sp.edit().clear().apply() }
+    @Synchronized fun clear() { cached = null; sp.edit().clear().apply() }
 
-    @Synchronized fun token(): String = sp.getString("access", null) ?: register()
+    @Synchronized fun token(): String = cached ?: read("access")?.also { cached = it; read("refresh") } ?: register()
 
     /** Called after a 401. If another thread already renewed the token, reuse it. */
     @Synchronized fun renew(stale: String): String {
-        val current = sp.getString("access", null)
+        val current = cached
         if (current != null && current != stale) return current
-        val rt = sp.getString("refresh", null)
+        val rt = read("refresh")
         if (rt != null) {
             try {
                 return save(runBlocking { auth.refresh(RefreshReq(rt)) })
@@ -67,7 +80,11 @@ class Session(ctx: Context, baseUrl: String) {
     private fun register(): String = save(runBlocking { auth.register() })
 
     private fun save(a: AuthDto): String {
-        sp.edit().putString("access", a.accessToken).putString("refresh", a.refreshToken).putString("alias", a.alias).apply()
+        val access = TokenCipher.encrypt("$baseUrl/access", a.accessToken)
+        val refresh = TokenCipher.encrypt("$baseUrl/refresh", a.refreshToken)
+        check(sp.edit().remove("access").remove("refresh").putString("sealed_access", access)
+            .putString("sealed_refresh", refresh).putString("alias", a.alias).commit())
+        cached = a.accessToken
         return a.accessToken
     }
 }

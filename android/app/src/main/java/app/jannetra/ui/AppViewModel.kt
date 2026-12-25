@@ -1,6 +1,7 @@
 package app.jannetra.ui
 
 import android.app.Application
+import androidx.compose.runtime.mutableStateOf
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.lifecycle.AndroidViewModel
@@ -58,7 +59,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (f.top) filtered.sortedByDescending { it.confirmations } else filtered
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    // No report text in DataStore or the activity saved-state bundle.
+    val draftBody = mutableStateOf("")
+    val draftOffice = mutableStateOf("")
+    val draftAmount = mutableStateOf("")
+    val sending = mutableStateOf(false)
+
+    private fun clearDraft() {
+        draftBody.value = ""
+        draftOffice.value = ""
+        draftAmount.value = ""
+    }
+
     init {
+        viewModelScope.launch {
+            val legacy = store.draft()
+            if (legacy.isNotEmpty()) {
+                if (draftBody.value.isEmpty()) draftBody.value = legacy
+                store.edit { remove(Keys.draft) }
+            }
+        }
         // Remove photos from reports that were never sent, after a day.
         viewModelScope.launch(Dispatchers.IO) {
             val old = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
@@ -100,7 +120,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun rerollAlias() {
         viewModelScope.launch {
-            val a = repo.newAlias() ?: Alias.create()
+            val a = repo.newAlias() ?: if (BuildConfig.API_BASE_URL.isBlank()) Alias.create() else {
+                events.emit(R.string.err_network)
+                return@launch
+            }
             store.edit { this[Keys.alias] = a }
         }
     }
@@ -124,27 +147,36 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var awaitingResult = false
 
     fun create(n: NewReport, onDone: (Boolean) -> Unit) {
+        if (sending.value) return
+        sending.value = true
         viewModelScope.launch {
-            val photo = n.photoPath?.let { File(it) }
-            if (photo != null && !photo.exists()) { // Android cleared the cache. Never send without the evidence silently.
-                events.emit(R.string.photo_gone); onDone(false); return@launch
+            try {
+                val photo = n.photoPath?.let { File(it) }
+                if (photo != null && !photo.exists()) {
+                    events.emit(R.string.photo_gone)
+                    onDone(false)
+                    return@launch
+                }
+                val ok = repo.create(n)
+                if (ok) {
+                    photo?.delete()
+                    clearDraft()
+                    events.emit(if (BuildConfig.API_BASE_URL.isBlank()) R.string.demo_saved else R.string.sent_ok)
+                } else events.emit(R.string.err_network)
+                onDone(ok)
+            } finally {
+                sending.value = false
             }
-            val ok = repo.create(n)
-            if (ok) {
-                photo?.delete() // do not leave evidence lying on the phone
-                store.edit { this[Keys.draft] = "" }
-                events.emit(R.string.sent_ok)
-            } else events.emit(R.string.err_network)
-            onDone(ok)
         }
     }
 
-    suspend fun loadDraft(): String = store.draft()
-    fun saveDraft(text: String) = edit { this[Keys.draft] = text }
-
-    fun comment(id: Long, text: String) {
-        val a = prefs.value?.alias ?: return
-        viewModelScope.launch { if (!repo.comment(id, text, a)) events.emit(R.string.err_network) }
+    fun comment(id: Long, text: String, done: (Boolean) -> Unit) {
+        val alias = reports.value.firstOrNull { it.id == id && it.mine }?.alias ?: prefs.value?.alias
+        viewModelScope.launch {
+            val ok = alias != null && repo.comment(id, text, alias)
+            done(ok)
+            if (!ok) events.emit(R.string.err_network)
+        }
     }
 
     fun flag(id: Long) {
@@ -159,7 +191,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** The phone is wiped only after the server has confirmed the delete. */
     fun deleteAccount() {
         viewModelScope.launch {
-            if (repo.deleteAccount()) { store.edit { clear() }; refresh() }
+            if (repo.deleteAccount()) { clearDraft(); flagged.value = emptySet(); store.edit { clear() }; refresh() }
             else events.emit(R.string.err_delete)
         }
     }

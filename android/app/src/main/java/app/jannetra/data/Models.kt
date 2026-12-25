@@ -43,6 +43,7 @@ data class NewReport(
     val photoPath: String?,
     val evidenceHash: String?,
     val commentsOpen: Boolean,
+    val freshAlias: Boolean = true,
 ) {
     val hasPhoto get() = photoPath != null
 }

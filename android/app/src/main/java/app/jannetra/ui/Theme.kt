@@ -22,23 +22,23 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 
 private val Light = lightColorScheme(
-    primary = Color(0xFF0F766E), onPrimary = Color.White,
-    primaryContainer = Color(0xFFE8F1F0), onPrimaryContainer = Color(0xFF0B3D39),
-    background = Color(0xFFF4F5F6), onBackground = Color(0xFF14181C),
-    surface = Color.White, onSurface = Color(0xFF14181C),
-    surfaceVariant = Color(0xFFEDEFF1), onSurfaceVariant = Color(0xFF5B6670),
-    outline = Color(0xFFC9CED3), outlineVariant = Color(0xFFE0E4E7),
+    primary = Color(0xFFAE371D), onPrimary = Color.White,
+    primaryContainer = Color(0xFFF8E4D9), onPrimaryContainer = Color(0xFF532319),
+    background = Color(0xFFFAF8EF), onBackground = Color(0xFF18231F),
+    surface = Color.White, onSurface = Color(0xFF18231F),
+    surfaceVariant = Color(0xFFEEEDE4), onSurfaceVariant = Color(0xFF52635B),
+    outline = Color(0xFF8A9089), outlineVariant = Color(0xFFDADBD1),
     error = Color(0xFFB4391C), onError = Color.White,
     errorContainer = Color(0xFFFCE4DD), onErrorContainer = Color(0xFF5A1A0A),
 )
 
 private val Dark = darkColorScheme(
-    primary = Color(0xFF2DB3A6), onPrimary = Color(0xFF06201D),
-    primaryContainer = Color(0xFF13292A), onPrimaryContainer = Color(0xFFBFE9E4),
-    background = Color(0xFF0F1214), onBackground = Color(0xFFE7EBEE),
-    surface = Color(0xFF171B1F), onSurface = Color(0xFFE7EBEE),
-    surfaceVariant = Color(0xFF20262B), onSurfaceVariant = Color(0xFF8D99A3),
-    outline = Color(0xFF3A434B), outlineVariant = Color(0xFF262C32),
+    primary = Color(0xFFFF977E), onPrimary = Color(0xFF381408),
+    primaryContainer = Color(0xFF4D251A), onPrimaryContainer = Color(0xFFFFDDCE),
+    background = Color(0xFF101916), onBackground = Color(0xFFFAF8EF),
+    surface = Color(0xFF19251F), onSurface = Color(0xFFFAF8EF),
+    surfaceVariant = Color(0xFF29352E), onSurfaceVariant = Color(0xFFBFCCC6),
+    outline = Color(0xFF7F9085), outlineVariant = Color(0xFF37463D),
     error = Color(0xFFF07A5C), onError = Color(0xFF2A0D05),
     errorContainer = Color(0xFF4A1F14), onErrorContainer = Color(0xFFFFDAD1),
 )

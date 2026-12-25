@@ -13,7 +13,10 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.asRequestBody
 import java.io.File
-import java.io.IOException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 
 class ServerReportRepository(ctx: Context, private val baseUrl: String) : ReportRepository {
     private val session = Session(ctx, baseUrl)
@@ -29,7 +32,7 @@ class ServerReportRepository(ctx: Context, private val baseUrl: String) : Report
     override val offline: StateFlow<Boolean> = _offline.asStateFlow()
 
     private var cursor: Long? = null
-    private var paging = false
+    private val pages = Mutex()
 
     private fun ReportDto.toReport() = Report(
         id = id, alias = alias, city = city, category = category, whenText = whenText, title = title, body = body,
@@ -54,26 +57,40 @@ class ServerReportRepository(ctx: Context, private val baseUrl: String) : Report
     private fun patch(id: Long, f: (Report) -> Report) = _reports.update { l -> l.map { if (it.id == id) f(it) else it } }
 
     override suspend fun refresh() {
-        _loading.value = true
-        call { api.reports() }?.let { page ->
-            val loaded = _reports.value.associate { it.id to it.comments }
-            _reports.value = page.items.map { d -> d.toReport().copy(comments = loaded[d.id].orEmpty()) }
-            cursor = page.nextCursor
+        if (!_loading.compareAndSet(false, true)) return
+        try {
+            pages.withLock {
+                coroutineScope {
+                    val alerts = async { call { api.alerts() } }
+                    val page = call { api.reports() }
+                    val notices = alerts.await()
+                    _offline.value = page == null || notices == null
+                    if (notices != null) _alerts.value = notices.map { it.text }
+                    if (page != null) {
+                        val loaded = _reports.value.associate { it.id to it.comments }
+                        _reports.value = page.items.map { it.toReport().copy(comments = loaded[it.id].orEmpty()) }
+                        cursor = page.nextCursor
+                    }
+                }
+            }
+        } finally {
+            _loading.value = false
         }
-        call { api.alerts() }?.let { a -> _alerts.value = a.map { it.text } }
-        _loading.value = false
     }
 
     override suspend fun loadMore() {
-        val c = cursor ?: return
-        if (paging) return
-        paging = true
-        call { api.reports(before = c) }?.let { page ->
-            val seen = _reports.value.map { it.id }.toSet()
-            _reports.update { it + page.items.filter { d -> d.id !in seen }.map { d -> d.toReport() } }
+        if (!pages.tryLock()) return
+        try {
+            val c = cursor ?: return
+            val page = call { api.reports(before = c) } ?: return
+            _reports.update { current ->
+                val seen = current.mapTo(mutableSetOf()) { it.id }
+                current + page.items.filter { seen.add(it.id) }.map { it.toReport() }
+            }
             cursor = page.nextCursor
+        } finally {
+            pages.unlock()
         }
-        paging = false
     }
 
     override suspend fun loadComments(id: Long) {
@@ -82,21 +99,28 @@ class ServerReportRepository(ctx: Context, private val baseUrl: String) : Report
         }
     }
 
+    private var retry: Pair<NewReport, String>? = null
+
     override suspend fun create(n: NewReport): Boolean {
-        val dto = call {
+        val requestId = retry?.takeIf { it.first == n }?.second ?: java.util.UUID.randomUUID().toString()
+        retry = n to requestId
+        call {
             val mediaId = n.photoPath?.let { path ->
                 val part = MultipartBody.Part.createFormData("file", "photo.jpg", File(path).asRequestBody("image/jpeg".toMediaType()))
                 api.upload(part).mediaId
             }
             api.create(
                 CreateReq(
+                    requestId = requestId, freshAlias = n.freshAlias,
                     city = n.city, category = n.category, whenText = n.whenText, body = n.body,
                     office = n.office.ifBlank { null }, amount = n.amount.ifBlank { null },
                     mediaId = mediaId, evidenceHash = n.evidenceHash, commentsOpen = n.commentsOpen,
                 )
             )
         } ?: return false
-        _reports.update { listOf(dto.toReport()) + it }
+        retry = null
+        // Pending submissions must never appear as public feed entries.
+        refresh()
         return true
     }
 
@@ -123,8 +147,11 @@ class ServerReportRepository(ctx: Context, private val baseUrl: String) : Report
 
     override suspend fun deleteAccount(): Boolean {
         if (call { api.deleteMe() } == null) return false
+        retry = null
         session.clear()
         _reports.value = emptyList()
+        _alerts.value = emptyList()
+        cursor = null
         return true
     }
 

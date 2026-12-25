@@ -50,5 +50,27 @@ export function openDb(file) {
   };
   addColumn('users', 'prev_refresh_hash', 'TEXT');
   addColumn('reports', 'reviewed', 'INTEGER NOT NULL DEFAULT 0');
+  addColumn('reports', 'revision', 'INTEGER NOT NULL DEFAULT 0');
+  addColumn('reports', 'request_id', 'TEXT');
+  db.pragma('secure_delete = ON');
+  db.exec(`
+    CREATE UNIQUE INDEX IF NOT EXISTS reports_request ON reports(user_id, request_id);
+    CREATE INDEX IF NOT EXISTS media_age ON media(created_at);
+    CREATE INDEX IF NOT EXISTS users_refresh ON users(refresh_hash);
+    CREATE INDEX IF NOT EXISTS users_previous ON users(prev_refresh_hash);
+    CREATE INDEX IF NOT EXISTS reports_author ON reports(user_id);
+    CREATE INDEX IF NOT EXISTS reports_media ON reports(media_id);
+    CREATE INDEX IF NOT EXISTS reports_visible ON reports(hidden, id DESC);
+    CREATE INDEX IF NOT EXISTS reports_top ON reports(hidden, confirmations DESC, id DESC);
+    CREATE INDEX IF NOT EXISTS reports_pending ON reports(id DESC) WHERE reviewed=0 OR flags>0;
+    CREATE INDEX IF NOT EXISTS media_owner ON media(user_id);
+    CREATE INDEX IF NOT EXISTS confirmations_author ON confirmations(user_id);
+    CREATE INDEX IF NOT EXISTS flags_author ON flags(user_id);
+    CREATE INDEX IF NOT EXISTS comments_author ON comments(user_id);
+    CREATE TRIGGER IF NOT EXISTS recount_confirmation AFTER DELETE ON confirmations
+      BEGIN UPDATE reports SET confirmations=max(0, confirmations-1) WHERE id=OLD.report_id; END;
+    CREATE TRIGGER IF NOT EXISTS recount_flag AFTER DELETE ON flags
+      BEGIN UPDATE reports SET flags=max(0, flags-1) WHERE id=OLD.report_id; END;
+  `);
   return db;
 }
