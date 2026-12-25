@@ -19,7 +19,10 @@ function clearQueue() {
 function lock(message = 'Panel locked.') {
   clearTimeout(timer);
   clearQueue();
-  key = $('key').value = '';
+  key = $('key').value = $('number').value = '';
+  $('health').textContent = $('counts').textContent = '';
+  $('number').dataset.last = '';
+  $('show').dataset.last = $('show').value = 'todo';
   $('tools').hidden = $('lock').hidden = true;
   $('login').hidden = false;
   $('message').textContent = message;
@@ -86,16 +89,25 @@ function card(report) {
     element('p', [report.office, report.amount && '₹' + report.amount, report.confirmations + ' confirmations',
       report.flags + ' flags'].filter(Boolean).join(' · ')),
   );
+  let inspected = !report.photoUrl;
   if (report.photoUrl) {
     const photo = action('View evidence photo', async () => {
       const blob = await request(report.photoUrl, undefined, true);
       if (!blob || !box.isConnected) return;
       const image = new Image();
       image.alt = 'Submitted evidence';
+      image.onload = () => { inspected = true; };
+      image.onerror = () => {
+        URL.revokeObjectURL(image.src);
+        photos.delete(image.src);
+        image.replaceWith(photo);
+        photo.textContent = 'Retry photo';
+      };
       image.src = URL.createObjectURL(blob);
       photos.add(image.src);
       photo.replaceWith(image);
     });
+    photo.className = 'evidence';
     box.append(photo);
   }
   const status = element('select', '');
@@ -108,11 +120,26 @@ function card(report) {
   note.spellcheck = false;
   const response = element('label', 'Official response · public when published');
   response.append(note);
+  const remaining = element('small', '');
+  function changed() {
+    remaining.textContent = note.value.length + ' / 500';
+    box.toggleAttribute('data-edited', status.selectedIndex !== report.status || note.value !== (report.officialResponse || ''));
+  }
+  status.onchange = note.oninput = changed;
+  changed();
+  response.append(remaining);
   const controls = element('div', '', 'row');
   const save = async (change, warning, ban = false) => {
+    if (change.hidden === 0 && !inspected) {
+      const button = box.querySelector('.evidence');
+      if (!button) return;
+      button.textContent = 'Review photo before publishing';
+      button.focus();
+      return;
+    }
     if (warning && !confirm(warning)) return;
     const data = { revision: report.revision, status: status.selectedIndex, officialResponse: note.value, ...change };
-    const buttons = box.querySelectorAll('button');
+    const buttons = box.querySelectorAll('button, select, textarea');
     buttons.forEach(b => b.disabled = true);
     const result = await request(path + (ban ? '/ban' : ''), ban ? {} : data);
     buttons.forEach(b => b.disabled = false);
@@ -122,6 +149,8 @@ function card(report) {
         URL.revokeObjectURL(photo.src);
         photos.delete(photo.src);
       }
+      box.removeAttribute('data-edited');
+      updateCounts();
       box.replaceChildren(element('p', 'Report #' + report.id + ' updated.'));
       $('message').textContent = 'Saved. Refresh to see the latest queue.';
     }
@@ -135,6 +164,16 @@ function card(report) {
   );
   box.append(label, response, controls);
   return box;
+}
+
+async function updateCounts() {
+  const counts = await request('/admin/counts');
+  if (!counts || !key) return;
+  $('counts').replaceChildren(...[['todo','Needs review'], ['flagged','Flagged'], ['published','Published']].map(([field, label]) => {
+    const item = element('div', label);
+    item.prepend(element('strong', String(counts[field])));
+    return item;
+  }));
 }
 
 async function checkHealth() {
@@ -154,8 +193,19 @@ async function checkHealth() {
 setInterval(checkHealth, 60000);
 
 async function load(append = false) {
-  if (!append) clearQueue();
+  if (!$('number').reportValidity()) return;
+  if (!append && $('list').querySelector('[data-edited]') && !confirm('Discard your unsaved review edits?')) {
+    $('show').value = $('show').dataset.last;
+    $('number').value = $('number').dataset.last;
+    return;
+  }
+  if (!append) {
+    clearQueue();
+    $('number').dataset.last = $('number').value;
+    $('show').dataset.last = $('show').value;
+  }
   const query = new URLSearchParams({ show: $('show').value });
+  if ($('number').dataset.last) query.set('id', $('number').dataset.last);
   if (cursor) query.set('before', cursor);
   $('more').hidden = true;
   $('message').textContent = 'Loading…';
@@ -166,7 +216,7 @@ async function load(append = false) {
   }
   $('login').hidden = true;
   $('tools').hidden = $('lock').hidden = false;
-  if (!append) checkHealth();
+  if (!append) { checkHealth(); updateCounts(); }
   $('list').append(...rows.map(card));
   $('message').textContent = rows.length ? '' : append ? 'End of queue.' : 'No reports in this view.';
   cursor = rows.at(-1)?.id;
@@ -181,4 +231,5 @@ $('login').onsubmit = event => {
   load();
 };
 $('show').onchange = $('reload').onclick = () => load();
+$('number').onkeydown = event => { if (event.key === 'Enter') load(); };
 $('more').onclick = () => load(true);

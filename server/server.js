@@ -17,6 +17,8 @@ const ADJ = ['Quiet', 'Steady', 'Bright', 'Calm', 'Sharp', 'Patient', 'Honest', 
 const NOUN = ['Witness', 'Lantern', 'Heron', 'Banyan', 'Compass', 'Monsoon', 'Sparrow', 'Ledger'];
 const pick = (a) => a[crypto.randomInt(a.length)];
 const makeAlias = () => `${pick(ADJ)} ${pick(NOUN)} ${crypto.randomInt(100, 1000)}`;
+// Public activity is dated by UTC day. Preserve exact times in internal records.
+const publicDay = timestamp => Math.floor(timestamp / 86400000) * 86400000;
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 
 export async function build(env = process.env) {
@@ -115,7 +117,7 @@ export async function build(env = process.env) {
     commentCount: r.comment_count ?? 0, office: r.office, amount: r.amount,
     photoUrl: r.media_id ? `/media/${r.media_id}.jpg` : null, evidenceHash: r.evidence_hash,
     mine: r.user_id === me, commentsOpen: !!r.comments_open, officialResponse: r.official_response,
-    confirmedByMe: !!r.confirmed_by_me, createdAt: r.created_at,
+    confirmedByMe: !!r.confirmed_by_me, createdAt: publicDay(r.created_at),
   });
 
   // ---------- auth ----------
@@ -174,6 +176,26 @@ export async function build(env = process.env) {
     const alias = makeAlias(); // The database still links past and future posts.
     await db.run('UPDATE users SET alias=? WHERE id=?', alias, req.me.id);
     return { alias };
+  });
+  // Never return a private narrative, photo URL, alias or account identifier here.
+  app.get('/v1/me/reports', A, async req =>
+    db.all('SELECT id,city,category,status,hidden,reviewed FROM reports WHERE user_id=? ORDER BY id DESC LIMIT 50', req.me.id));
+  app.delete('/v1/me/reports/:id', A, async (req, reply) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id < 1) return reply.code(400).send({ error: 'bad_id' });
+    const removed = await db.transaction(async () => {
+      const row = await db.get('DELETE FROM reports WHERE id=? AND user_id=? RETURNING media_id', id, req.me.id);
+      if (!row) return false;
+      if (row.media_id) {
+        const photo = await db.get(`DELETE FROM media WHERE id=? AND user_id=?
+          AND NOT EXISTS (SELECT 1 FROM reports WHERE media_id=?) RETURNING file`, row.media_id, req.me.id, row.media_id);
+        if (photo) await db.run('INSERT INTO photo_cleanup VALUES (?) ON CONFLICT DO NOTHING', photo.file);
+      }
+      return true;
+    });
+    if (!removed) return reply.code(404).send({ error: 'not_found' });
+    await cleanup().catch(() => console.warn('Photo removal pending retry'));
+    return reply.code(204).send();
   });
   app.delete('/v1/me/reports', A, async (req, reply) => {
     await erase(req.me.id, false);
@@ -300,7 +322,7 @@ export async function build(env = process.env) {
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id`, req.me.id, b.freshAlias === true ? makeAlias() : req.me.alias, b.city, b.category, b.whenText, title, body,
         b.office ? String(b.office).slice(0, 80) : null, amount, mediaId,
         evidenceHash, b.commentsOpen === false ? 0 : 1, Date.now(), Number(hold), b.requestId ?? null);
-      await alert(req.me.id, hold ? 'Your report is private pending moderation.' : 'Your report is visible in the community feed.');
+      await alert(req.me.id, 'Report #' + info.id + (hold ? ' is private pending review.' : ' is now public.'));
       return { row: await db.get(`${baseSelect} WHERE r.id=@id`, { id: info.id, me: req.me.id }) };
     });
     if (replay) return view(r, req.me.id);
@@ -328,19 +350,31 @@ export async function build(env = process.env) {
 
   app.get('/v1/reports/:id/comments', A, async (req, reply) => {
     if (!await db.get('SELECT 1 FROM reports WHERE id=? AND hidden=0', req.params.id)) return reply.code(404).send({ error: 'not_found' });
-    return db.all('SELECT id, alias, text, created_at "createdAt" FROM comments WHERE report_id=? ORDER BY id LIMIT 200', req.params.id);
+    const comments = await db.all('SELECT id, alias, text, created_at "createdAt" FROM comments WHERE report_id=? ORDER BY id LIMIT 200', req.params.id);
+    return comments.map(c => ({ ...c, createdAt: publicDay(c.createdAt) }));
   });
 
   app.post('/v1/reports/:id/comments', { ...A, config: { rateLimit: perUser(30) } }, async (req, reply) => {
-    const r = await db.get('SELECT id,user_id,alias,comments_open FROM reports WHERE id=? AND hidden=0', req.params.id);
-    if (!r) return reply.code(404).send({ error: 'not_found' });
-    if (!r.comments_open) return reply.code(403).send({ error: 'comments_off' });
     const text = String(req.body?.text || '').trim();
     if (!text || text.length > 300) return reply.code(400).send({ error: 'text_length' });
-    const alias = r.user_id === req.me.id ? r.alias : req.me.alias;
-    const info = await db.get('INSERT INTO comments(report_id,user_id,alias,text,created_at) VALUES (?,?,?,?,?) RETURNING id', r.id, req.me.id, alias, text, Date.now());
-    if (r.user_id !== req.me.id) await alert(r.user_id, `${req.me.alias} commented on your report.`);
-    return reply.code(201).send({ id: info.id, alias, text, createdAt: Date.now() });
+    const comment = await db.transaction(async () => {
+      const r = await db.get('SELECT id,user_id,alias,comments_open FROM reports WHERE id=? AND hidden=0' +
+        (db.pg ? ' FOR UPDATE' : ''), req.params.id);
+      if (!r) throw Object.assign(new Error('Missing report'), { statusCode: 404 });
+      if (!r.comments_open) throw Object.assign(new Error('Comments disabled'), { statusCode: 403 });
+      let alias = r.alias;
+      if (r.user_id !== req.me.id) {
+        // Ignore account aliases from legacy comments. Only reuse a thread-specific name.
+        const prior = await db.get('SELECT alias FROM comments WHERE report_id=? AND user_id=? ORDER BY id DESC LIMIT 1', r.id, req.me.id);
+        alias = /^Reader [a-f0-9]{8}$/.test(prior?.alias) ? prior.alias : 'Reader ' + crypto.randomBytes(4).toString('hex');
+        await alert(r.user_id, 'Someone commented on report #' + r.id + '.');
+      }
+      const createdAt = Date.now();
+      const info = await db.get('INSERT INTO comments(report_id,user_id,alias,text,created_at) VALUES (?,?,?,?,?) RETURNING id',
+        r.id, req.me.id, alias, text, createdAt);
+      return { id: info.id, alias, text, createdAt: publicDay(createdAt) };
+    });
+    return reply.code(201).send(comment);
   });
 
   app.post('/v1/reports/:id/flag', A, async (req, reply) => {
@@ -403,7 +437,14 @@ export async function build(env = process.env) {
     ['todo', '(reviewed=0 OR flags>0)'], ['flagged', 'flags>0'],
     ['hidden', 'hidden=1'], ['visible', 'hidden=0'], ['all', '1=1'],
   ]);
+  app.get('/admin/counts', team, async () => db.get(`SELECT
+    COUNT(CASE WHEN reviewed=0 OR flags>0 THEN 1 END) todo,
+    COUNT(CASE WHEN flags>0 THEN 1 END) flagged,
+    COUNT(CASE WHEN hidden=0 THEN 1 END) published FROM reports`));
   app.get('/admin/queue', team, async (req, reply) => {
+    const reportId = req.query.id === undefined ? null : Number(req.query.id);
+    if (reportId !== null && (!Number.isSafeInteger(reportId) || reportId < 1))
+      return reply.code(400).send({ error: 'bad_id' });
     const filter = filters.get(req.query.show ?? 'all');
     const cursor = Number(req.query.before ?? Number.MAX_SAFE_INTEGER);
     if (!filter || !Number.isSafeInteger(cursor) || cursor <= 0)
@@ -411,7 +452,8 @@ export async function build(env = process.env) {
     return (await db.all(`SELECT id, revision, city, category, body, office, amount, status, confirmations,
       flags, hidden, reviewed, official_response "officialResponse", media_id "mediaId",
       ${db.pg ? "to_char(to_timestamp(created_at / 1000) AT TIME ZONE 'UTC','YYYY-MM-DD')" : "date(created_at / 1000, 'unixepoch')"} AS "day"
-      FROM reports WHERE ${filter} AND id < ? ORDER BY id DESC LIMIT 25`, cursor))
+      FROM reports WHERE ${filter} AND id < ? ${reportId ? 'AND id=?' : ''} ORDER BY id DESC LIMIT 25`,
+    cursor, ...(reportId ? [reportId] : [])))
       .map(({ mediaId, ...r }) => ({ ...r, photoUrl: mediaId ? `/media/${mediaId}.jpg` : null }));
   });
 
@@ -421,12 +463,12 @@ export async function build(env = process.env) {
     if (!updated.changes) throw Object.assign(new Error('Stale review'), { statusCode: 409 });
     if (status !== undefined && status !== r.status) {
       await db.run('UPDATE reports SET status=? WHERE id=?', status, r.id);
-      await alert(r.user_id, ['Your report is in review.', 'Your report was verified.', 'Your report was sent to the authority.', 'Action was taken on your report.'][status]);
+      await alert(r.user_id, 'Report #' + r.id + ' · ' + ['In review', 'Verified', 'Sent to authority', 'Action taken'][status]);
     }
     if (hidden !== undefined) {
       await db.run('DELETE FROM flags WHERE report_id=?', r.id);
       await db.run('UPDATE reports SET hidden=?, flags=0, reviewed=1 WHERE id=?', hidden, r.id);
-      if (hidden !== r.hidden) await alert(r.user_id, hidden ? 'Your report was hidden.' : 'Your report is now public.');
+      if (hidden !== r.hidden) await alert(r.user_id, 'Report #' + r.id + (hidden ? ' is hidden.' : ' is now public.'));
     }
     if (officialResponse !== undefined)
       await db.run('UPDATE reports SET official_response=? WHERE id=?', officialResponse.trim() || null, r.id);

@@ -14,9 +14,14 @@ interface ReportRepository {
     val alerts: StateFlow<List<String>>
     val loading: StateFlow<Boolean>
     val offline: StateFlow<Boolean>
+    val hasMore: StateFlow<Boolean>
+    suspend fun history(): List<Submission>?
+    suspend fun withdraw(id: Long): Boolean
+    suspend fun stats(): PublicStats?
     suspend fun refresh()
     suspend fun loadMore()
     suspend fun loadComments(id: Long)
+    fun forgetRetry() {}
     suspend fun create(n: NewReport): Boolean
     suspend fun confirm(id: Long): Boolean
     suspend fun comment(id: Long, text: String, alias: String): Boolean
@@ -42,6 +47,15 @@ class FakeReportRepository : ReportRepository {
     override val offline: StateFlow<Boolean> = MutableStateFlow(false)
 
     override suspend fun refresh() {}
+    override val hasMore = MutableStateFlow(false)
+    override suspend fun history() = state.value.filter { it.mine }.map {
+        Submission(it.id, it.city, it.category, it.status.ordinal, 0, 1)
+    }
+    override suspend fun withdraw(id: Long): Boolean {
+        state.update { rows -> rows.filterNot { it.mine && it.id == id } }
+        return true
+    }
+    override suspend fun stats(): PublicStats? = null
     override suspend fun loadMore() {}
     override suspend fun loadComments(id: Long) {}
     override suspend fun alias(): String? = null

@@ -26,3 +26,10 @@ __pycache__/
 
 .DS_Store
 *.zip
+
+# Android signing identities and passwords
+*.jks
+*.keystore
+*.p12
+*.apk.idsig
+keystore.properties

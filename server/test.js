@@ -52,6 +52,7 @@ assert.equal((await j('POST', '/v1/reports', { city: 'Delhi', category: 'Police'
 
 const body = 'Traffic constable asked for 500 rupees at the roundabout. Badge 4782.';
 const c = await j('POST', '/v1/reports', { city: 'Delhi', category: 'Police', whenText: 'Today', body, office: 'CP post', amount: '500' }, a.accessToken);
+assert.equal(c.d.createdAt % 86400000, 0);
 assert.equal(c.s, 201); assert.equal(c.d.mine, true); assert.equal(c.d.title, 'Traffic constable asked for 500 rupees at the roundabout'); ok('create report');
 
 const list = (await j('GET', '/v1/reports?city=Delhi', null, b.accessToken)).d;
@@ -65,7 +66,10 @@ const again = await j('POST', `/v1/reports/${id}/confirm`, null, b.accessToken);
 assert.equal(again.d.confirmations, 1); ok('confirm is once per person');
 
 assert.equal((await j('POST', `/v1/reports/${id}/comments`, { text: 'Same here' }, b.accessToken)).s, 201);
-assert.equal((await j('GET', `/v1/reports/${id}/comments`, null, a.accessToken)).d.length, 1); ok('comments');
+const comments = (await j('GET', `/v1/reports/${id}/comments`, null, a.accessToken)).d;
+assert.equal(comments.length, 1);
+assert.equal(comments[0].createdAt % 86400000, 0);
+ok('public reports and comments omit precise timestamps');
 const al = (await j('GET', '/v1/alerts', null, a.accessToken)).d.map((x) => x.text);
 assert.ok(al.some((t) => t.includes('commented'))); ok('author gets alert');
 
@@ -81,6 +85,13 @@ const up = await fetch(base + '/v1/media', { method: 'POST', headers: { authoriz
 const m = await up.json(); assert.equal(up.status, 201); assert.equal(m.sha256.length, 64);
 assert.equal((await fetch(base + '/media/' + m.mediaId + '.jpg')).status, 404);
 const c2 = await j('POST', '/v1/reports', { city: 'Mumbai', category: 'Traffic', whenText: 'Just now', body: 'Toll booth takes double and gives no receipt at all.', mediaId: m.mediaId, evidenceHash: m.sha256 }, a.accessToken);
+const reader = async report => (await j('POST', '/v1/reports/' + report + '/comments', { text: 'Another comment' }, b.accessToken)).d.alias;
+const thread = await reader(id);
+assert.match(thread, /^Reader [a-f0-9]{8}$/);
+assert.equal(thread, await reader(id));
+assert.notEqual(thread, await reader(c2.d.id));
+assert.ok(!al.join(' ').includes(b.alias));
+ok('comments use a separate name per discussion and alerts omit account aliases');
 assert.ok(c2.d.photoUrl); assert.equal((await fetch(base + c2.d.photoUrl)).status, 200); ok('media upload + fetch');
 const saved = Buffer.from(await (await fetch(base + c2.d.photoUrl)).arrayBuffer());
 assert.equal((await sharp(saved).metadata()).exif, undefined);
@@ -121,7 +132,11 @@ await j('POST', `/admin/reports/${withPhoto.id}`, { hidden: 0 }, null, { 'x-admi
 for (let i = 0; i < 4; i++) await j('POST', `/v1/reports/${withPhoto.id}/flag`, null, (await user()).accessToken);
 assert.equal((await j('GET', `/v1/reports/${withPhoto.id}`, null, p2.accessToken)).s, 200); ok('reviewed reports are not auto-hidden');
 
-await j('DELETE', '/v1/me/reports', null, p3.accessToken);
+const withdrawal = '/v1/me/reports/' + withPhoto.id;
+assert.equal((await j('DELETE', withdrawal, null, p2.accessToken)).s, 404);
+assert.equal((await j('DELETE', withdrawal, null, p3.accessToken)).s, 204);
+assert.equal((await j('DELETE', withdrawal, null, p3.accessToken)).s, 404);
+ok('owners alone can withdraw a report');
 assert.equal((await fetch(base + withPhoto.photoUrl)).status, 404); ok('deleting reports deletes photos');
 
 await j('POST', `/admin/users/${p2.userId}/ban`, null, null, { 'x-admin-key': 'adm' });
@@ -163,6 +178,17 @@ for (const url of ['/v1/reports/1','/v1/reports/1/comments']) {
 }
 assert.equal((await held.inject({ url:'/v1/stats', headers:asUser(bob) })).json().total, 0);
 const queue = async (show='todo') => (await held.inject({ url:'/admin/queue?show='+show, headers:team })).json();
+const history = async who => (await held.inject({url:'/v1/me/reports',headers:asUser(who)})).json();
+assert.deepEqual(await history(bob), []);
+assert.deepEqual((await history(alice))[1], {id:1, city:'Delhi',category:'Police',hidden:1,reviewed:0,status:0});
+assert.equal((await history(alice))[0].reviewed, 1);
+assert.equal((await held.inject({url:'/v1/me/reports'})).statusCode, 401);
+assert.deepEqual((await queue('all&id=2')).map(r => r.id), [2]);
+assert.equal((await held.inject({url:'/admin/queue?id=-5',headers:team})).statusCode, 400);
+ok('report history is private, metadata-only and includes review state');
+assert.equal((await held.inject({url:'/admin/counts'})).statusCode, 403);
+const counts = async () => (await held.inject({url:'/admin/counts',headers:team})).json();
+assert.deepEqual(await counts(), {todo:1, flagged:0, published:0});
 const [row] = await queue();
 assert.equal(row.hidden, 1);
 for (const field of ['userId','alias','createdAt']) assert.ok(!(field in row));
@@ -174,6 +200,7 @@ assert.equal((await change({ hidden:0, revision:row.revision })).statusCode, 409
 assert.equal((await change({ status:1, hidden:0 })).statusCode, 200);
 assert.equal((await queue()).length, 0);
 assert.equal((await queue('visible')).length, 1);
+assert.deepEqual(await counts(), {todo:0, flagged:0, published:1});
 assert.equal((await held.inject({method:'POST',url:'/admin/reports/1/ban',headers:team})).statusCode,200);
 assert.equal((await change({ hidden:0 })).statusCode,409);
 assert.equal((await queue('visible')).length,0);

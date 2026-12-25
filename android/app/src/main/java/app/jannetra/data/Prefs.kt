@@ -20,6 +20,7 @@ object Keys {
     val confirmed = stringSetPreferencesKey("confirmed")
     val blockShots = booleanPreferencesKey("blockShots")
     val bigText = booleanPreferencesKey("bigText")
+    val autoUpdate = booleanPreferencesKey("githubStartupCheck")
     val autoHide = booleanPreferencesKey("autoHide")
     val draft = stringPreferencesKey("draft")
 }
@@ -34,6 +35,7 @@ data class UserPrefs(
     val confirmed: Set<String> = emptySet(),
     val blockShots: Boolean = true,
     val bigText: Boolean = false,
+    val autoUpdate: Boolean = false,
     val autoHide: Boolean = false,
 )
 
@@ -49,6 +51,7 @@ class PrefsStore(private val ctx: Context) {
             confirmed = p[Keys.confirmed] ?: emptySet(),
             blockShots = p[Keys.blockShots] ?: true,
             bigText = p[Keys.bigText] ?: false,
+            autoUpdate = p[Keys.autoUpdate] ?: false,
             autoHide = p[Keys.autoHide] ?: false,
         )
     }

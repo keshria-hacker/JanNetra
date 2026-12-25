@@ -9,6 +9,15 @@ JanNetra is a community project for reporting corruption and following the outco
 
 [Check server health](https://jannetra-test.onrender.com/health) · [Moderator sign-in](https://jannetra-test.onrender.com/admin) · [Setup guide](START_HERE.md) · [API reference](docs/SERVER_SPEC.md)
 
+## Try Android 0.4.0
+
+The changes on `feature/durable-services` need a new APK. Private history, withdrawals, per-discussion names and the new moderation tools also need the matching server. The Render link above may still serve an earlier version.
+
+- **Report** lets you draw black boxes on a local photo copy. Choose **Cover private details**, drag over anything identifying and tap **Apply to upload copy**. Check the full image and text in **Review before sending**. Contact warnings run on the phone and can miss details.
+- **You → My reports** lists the last 50 submissions from this account, including private ones. Match the number to Alerts. **Withdraw** removes one report and its discussion. The server queues the attached photo for deletion. Copies others already saved can survive.
+- **Explore** uses totals for the public register. A label indicates when the screen only has the reports loaded on this device. Choose the cities for **Following** under **You**.
+- **You → App updates** checks [GitHub Releases](https://github.com/keshria-hacker/JanNetra/releases). Tap **Update** for a verified download and confirm in Android. Direct startup checks are optional. GitHub sees your IP address during checks and downloads. See [how to publish a compatible update](docs/CLOUD.md#notify-android-testers-of-an-update).
+
 ## Persistent storage and updates
 
 The Android API supports PostgreSQL and private photo storage through Supabase. **Cloud storage needs configuration.** Secure any current SQLite data and uploads before changing Render settings or deploying. See the [migration and recovery guide](docs/CLOUD.md) for the one-time import, automatic schema upgrades, admin health indicators and optional Android release notices.
@@ -29,7 +38,7 @@ The API address has no homepage. **Use the health check** to test connectivity. 
 
 ## Try the Android app
 
-1. Install the cloud test APK built from `development`. If you already have the emulator version, look for the **Test server** warning in the cloud app. Both versions can be installed together.
+1. Install the cloud test APK built from the branch you want to test. If you already have the emulator version, look for the **Test server** warning in the cloud app. Both versions can be installed together.
 2. Open JanNetra on Wi-Fi or mobile data. The [default server address](android/gradle.properties) is built into the APK. No QR code, shared Wi-Fi or running computer is required.
 3. Submit a fictional report. It stays out of the feed while awaiting review. Check **Alerts** for updates.
 4. An authorized moderator can open the [review queue](https://jannetra-test.onrender.com/admin), inspect the text and photo, and select **Publish**. Saving a status alone leaves a private report hidden.
@@ -58,7 +67,7 @@ The standard Gradle build writes `android/app/build/outputs/apk/debug/app-debug.
 
 Android accounts use pseudonyms. The app selects a fresh alias for each report by default and leaves comments off. The moderation queue omits stable account IDs and aliases, but database operators can still link activity. Details in text or photos may identify people even after photo metadata is removed.
 
-The Render test panel uses a shared `ADMIN_KEY`. Authorized maintainers can find it in the service’s **Environment** settings. Keep it and `JWT_SECRET` out of the APK, Git history, screenshots and support requests. The panel locks after ten minutes of inactivity.
+The Render test panel uses a shared `ADMIN_KEY`. Authorized maintainers can find it in the service’s **Environment** settings. Keep it and `JWT_SECRET` out of the APK, Git history, screenshots and support requests. Use the report number within the selected view to find a submission. Inspect any evidence photo before publishing. The panel locks after ten minutes of inactivity.
 
 ### Before a public launch
 

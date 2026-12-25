@@ -33,8 +33,8 @@ android {
         manifestPlaceholders["allowLocalHttp"] = (testUrl == null).toString()
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.3.0"
+        versionCode = 3
+        versionName = "0.4.0"
         // Leave blank to run on built-in sample data. Example: -PapiBaseUrl=http://10.0.2.2:8787/
         buildConfigField("String", "API_BASE_URL", "\"$apiUrl\"")
     }
@@ -60,6 +60,7 @@ android {
 }
 
 dependencies {
+    testImplementation("junit:junit:4.13.2")
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

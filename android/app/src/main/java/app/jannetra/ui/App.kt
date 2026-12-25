@@ -1,7 +1,6 @@
 package app.jannetra.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -30,7 +29,6 @@ import app.jannetra.BuildConfig
 import app.jannetra.R
 import app.jannetra.data.Cities
 import app.jannetra.data.UserPrefs
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 enum class Dest(val label: Int, val icon: ImageVector) {
@@ -70,30 +68,7 @@ fun MainShell(p: UserPrefs, vm: AppViewModel) {
     val ctx = LocalContext.current
     LaunchedEffect(Unit) { vm.events.collect { say(ctx.getString(it)) } }
 
-    val release by vm.updateTag.collectAsStateWithLifecycle()
-    release?.let { tag ->
-        val dismiss = { vm.updateTag.value = null }
-        AlertDialog(
-            onDismissRequest = dismiss,
-            title = { Text(stringResource(R.string.update_title, tag)) },
-            text = { Text(stringResource(R.string.update_notice)) },
-            dismissButton = {
-                TextButton(onClick = dismiss) { Text(stringResource(R.string.update_later)) }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    // The server supplies only a version tag, never an arbitrary download URL.
-                    val url = android.net.Uri.parse("https://github.com/keshria-hacker/JanNetra/releases/tag/$tag")
-                    try {
-                        ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, url))
-                    } catch (_: android.content.ActivityNotFoundException) {
-                        say(ctx.getString(R.string.no_browser))
-                    }
-                    dismiss()
-                }) { Text(stringResource(R.string.view_release)) }
-            },
-        )
-    }
+    UpdateDialog(vm, say)
 
     BackHandler(enabled = tab != Dest.Feed) { tab = Dest.Feed }
 
@@ -101,7 +76,7 @@ fun MainShell(p: UserPrefs, vm: AppViewModel) {
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             Column {
-                TopBar(p.alias) { vm.covered.value = true }
+                TopBar { vm.covered.value = true }
                 if (BuildConfig.CLOUD_TEST) {
                     Text(
                         stringResource(R.string.cloud_warning),
@@ -121,7 +96,19 @@ fun MainShell(p: UserPrefs, vm: AppViewModel) {
                     NavigationBarItem(
                         selected = tab == d,
                         onClick = { tab = d },
-                        icon = { Icon(d.icon, contentDescription = null) },
+                        icon = {
+                            if (d == Dest.Report) {
+                                Box(Modifier.size(52.dp, 34.dp).background(MaterialTheme.colorScheme.primary,
+                                    MaterialTheme.shapes.medium), contentAlignment = Alignment.Center) {
+                                    Icon(d.icon, null, tint = MaterialTheme.colorScheme.onPrimary)
+                                }
+                            } else Icon(d.icon, contentDescription = null)
+                        },
+                        colors = NavigationBarItemDefaults.colors(
+                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            selectedTextColor = MaterialTheme.colorScheme.primary,
+                        ),
                         label = { Text(stringResource(d.label)) },
                     )
                 }
@@ -132,7 +119,7 @@ fun MainShell(p: UserPrefs, vm: AppViewModel) {
             tabs.SaveableStateProvider(tab) { when (tab) {
                 Dest.Feed -> FeedScreen(vm, onOpen = { openId = it })
                 Dest.Explore -> ExploreScreen(vm) { city ->
-                    vm.filter.update { it.copy(city = city) }
+                    vm.filter.value = FeedFilter(city = city)
                     tab = Dest.Feed
                 }
                 Dest.Report -> NewReportScreen(vm, p, onOpen = { openId = it }) {
@@ -147,18 +134,14 @@ fun MainShell(p: UserPrefs, vm: AppViewModel) {
 }
 
 @Composable
-private fun TopBar(alias: String, onHide: () -> Unit) {
+private fun TopBar(onHide: () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.background) {
         Row(
             Modifier.statusBarsPadding().fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text(alias, style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.weight(1f).padding(horizontal = Space.s),
-                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Wordmark()
+            Spacer(Modifier.weight(1f))
             TextButton(onClick = onHide) { Text(stringResource(R.string.hide)) }
         }
     }
@@ -170,6 +153,11 @@ fun Onboarding(p: UserPrefs, vm: AppViewModel) {
     var step by rememberSaveable { mutableIntStateOf(1) }
     var city by rememberSaveable { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(24.dp)) {
+        Wordmark()
+        Spacer(Modifier.height(36.dp))
+        LinearProgressIndicator(progress = { step / 2f }, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(Space.m))
+        BackHandler(enabled = step == 2) { step = 1 }
         Text(stringResource(R.string.step_of, step, 2), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(16.dp))
         if (step == 1) {

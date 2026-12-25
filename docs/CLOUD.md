@@ -51,13 +51,26 @@ The connection pool replaces disconnected clients. A failed object deletion rema
 
 ## Notify Android testers of an update
 
-Starting with version 0.3.0 (code 2), the app checks `GET /v1/release` at startup. Older installations need this APK manually once. The prompt is optional and opens this repository's GitHub release page. It does not install files or ask for installation privileges.
+Version 0.4.0 (code 3) is the first client with a built-in downloader. Install it manually once. Version 0.3.0 can open a release page when the server announces a newer version. Updating a branch or rebuilding Render alone leaves installed apps unchanged.
 
-1. Increment Android's version code and version name. Build with the same application ID and signing key as the installed APK. A new CI runner's debug certificate may be different.
-2. Publish the signed APK on a GitHub Release accessible to your testers, with a tag such as `v0.4.0`.
-3. Set `APK_VERSION_CODE` to that build's integer code and `APK_RELEASE_TAG` to the exact published tag. For example, use `3` and `v0.4.0` only after publishing that version. Set neither variable to disable notices.
-4. Relaunch an older compatible test app. Confirm that the notice links to the intended release. Apps on the advertised version or newer stay quiet.
+### Publish a compatible APK
+
+1. Increase both `versionCode` and `versionName` in `android/app/build.gradle.kts`. For example, the next build after 0.4.0 could use code `4` and version `0.4.1`.
+2. Build for the same server and application ID. Use **Build → Generate Signed Bundle / APK** in Android Studio with the same private signing key for every release. Keep a secure backup outside Git. Choose a stable release key before onboarding real users. Never distribute CI debug artifacts as a production channel. Different GitHub runners can generate different debug keys.
+3. Verify the signer with `apksigner verify --print-certs file.apk` and compare it with the previous release. Android cannot upgrade an install signed by a different key. Uninstalling can permanently lose account access, drafts and settings.
+4. Create a public, stable [GitHub Release](https://github.com/keshria-hacker/JanNetra/releases) and mark it latest. For version 0.4.1 use tag `v0.4.1`. Attach exactly one matching APK per application ID. For `app.jannetra.cloudtest` use `JanNetra-Cloud-Test-0.4.1.apk` or `JanNetra-Cloud-Test.apk`. For `app.jannetra` use `JanNetra-0.4.1.apk` or `JanNetra.apk`. Wait for the GitHub API to show a SHA-256 digest. A GitHub Actions artifact by itself is insufficient.
+5. Test **You → App updates → Check GitHub for updates** on an older compatible device. Tap **Update**, allow installs from JanNetra if Android asks, and confirm the installation. Verify the account survives and that the same release is no longer offered. You can revoke the install permission afterward.
+
+### Choose how people hear about releases
+
+By default the app asks its own server for `GET /v1/release`. To announce a published release, set `APK_VERSION_CODE` and `APK_RELEASE_TAG` together, for example `4` and `v0.4.1`. Leave both unset to disable server announcements. Secure any temporary Render data **before** changing settings because a restart can erase local files.
+
+Users who enable **Check GitHub at startup** check the latest release directly instead of relying on server announcements. That setting is off by default. GitHub can see the device IP address on direct checks and downloads. The updater sends no JanNetra session token or report content. Downloads begin only after the user chooses **Update**.
+
+The app accepts HTTPS requests to a short list of GitHub hosts. It checks the file size (up to 100 MiB), GitHub digest, package ID, version name, higher version code and matching signer set. Android performs its own installation checks. If verification fails, check the release tag, filename and signing certificate. Never uninstall just to bypass an update error.
 
 ## Run the checks
+
+From `android/`, run `bash gradlew :app:testDebugUnitTest :app:assembleDebug` for the local policy, contact-warning and photo mask tests and the APK build.
 
 From `server/`, run `npm ci` and `npm test`. This uses temporary SQLite databases and a simulated Storage API. For the PostgreSQL suite use a disposable local PostgreSQL cluster with the `tester` role allowed to create databases and connect to `postgres` on loopback. Run `TEST_PG_PORT=5432 npm test` with its actual port. The tests create and remove isolated databases. They exercise restart, repeated migrations, recovery after a terminated connection, rollback, snapshot import and concurrent retries. No hosted credentials are needed for these tests.
