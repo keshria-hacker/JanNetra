@@ -40,6 +40,7 @@ fun YouScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit, say: (Stri
             }
         }
         History(vm)
+        ConnectionDetails(vm)
         SectionLabel(stringResource(R.string.sec_saved))
         if (saved.isEmpty()) Text(stringResource(R.string.saved_empty), color = muted)
         saved.forEach { r ->
@@ -95,8 +96,8 @@ fun YouScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit, say: (Stri
             copyText(ctx, "${p.alias}\n\n" + mine.joinToString("\n\n---\n\n") { "${it.title}\n${it.body}" })
             say(copiedMsg)
         }) { Text(stringResource(R.string.copy_reports)) }
-        TextButton(onClick = { confirm = "reports" }) { Text(stringResource(R.string.delete_reports), color = MaterialTheme.colorScheme.error) }
-        TextButton(onClick = { confirm = "account" }) { Text(stringResource(R.string.delete_account), color = MaterialTheme.colorScheme.error) }
+        TextButton(enabled = !vm.sending.value, onClick = { confirm = "reports" }) { Text(stringResource(R.string.delete_reports), color = MaterialTheme.colorScheme.error) }
+        TextButton(enabled = !vm.sending.value, onClick = { confirm = "account" }) { Text(stringResource(R.string.delete_account), color = MaterialTheme.colorScheme.error) }
         Spacer(Modifier.height(24.dp))
     }
 

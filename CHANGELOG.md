@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.1 · Android test build
+
+- Open **You → Server connection** to see the server name, the last time both the feed and alerts loaded, and a button to check again. The free Render service may need a minute to start.
+- A failed refresh keeps the last results visible. Feed and alert errors appear separately. Reading an alias or saving a report no longer clears the connection warning.
+- The app shows a report number when the server accepts a submission. Use **My reports** to track it. If a response is lost, check your history before editing the draft. Retrying an unchanged draft in the same app session reuses its request ID and any confirmed photo upload.
+- If the server rejects a session, JanNetra pauses. **Try again** retries the existing account. **Start a new account** requires confirmation and discards local access, saved items and the current draft. It leaves reports on the server.
+- The app keeps the prepared photo path and photo fingerprint out of Android’s saved screen state.
+
+## 0.4.0 · Android and server
+
+- Added report history, individual withdrawals, photo masking, a review screen and verified GitHub updates.
+- Added moderator queue counts and report lookup. New comments use a separate reader name in each discussion.
+- Added optional PostgreSQL and private photo storage. See the [cloud setup and recovery guide](docs/CLOUD.md) before changing an existing deployment.
+
 ## 0.3.0: defect fixes
 
 ### Serious

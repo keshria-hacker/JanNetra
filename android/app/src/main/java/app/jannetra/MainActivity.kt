@@ -1,6 +1,7 @@
 package app.jannetra
 
 import android.os.Bundle
+import android.content.Intent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -30,6 +31,16 @@ class MainActivity : ComponentActivity() {
                 vm.prefs.collect { p ->
                     if (p?.blockShots != false) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                     else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
+            }
+        }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                vm.restart.collect { restart ->
+                    if (restart && !isFinishing) {
+                        startActivity(Intent.makeRestartActivityTask(componentName))
+                        finish()
+                    }
                 }
             }
         }

@@ -105,8 +105,8 @@ fun FeedScreen(vm: AppViewModel, onOpen: (Long) -> Unit) {
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val hasMore by vm.hasMore.collectAsStateWithLifecycle()
     val f by vm.filter.collectAsStateWithLifecycle()
-    val loading by vm.loading.collectAsStateWithLifecycle()
-    val offline by vm.offline.collectAsStateWithLifecycle()
+    val status by vm.sync.collectAsStateWithLifecycle()
+    val loading = status.refreshing
     val listState = rememberLazyListState()
     var showFilters by rememberSaveable { mutableStateOf(false) }
     val cityChips = remember { listOf("All", "Following") + Cities }
@@ -177,23 +177,14 @@ fun FeedScreen(vm: AppViewModel, onOpen: (Long) -> Unit) {
                     }
                 }
             }
-            if (offline) {
-                item(key = "offline", contentType = "banner") {
-                    Text(
-                        stringResource(R.string.offline_banner), style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer).padding(Space.m),
-                    )
-                }
-            }
-            if (offline && !loading) {
-                item(key = "retry") {
-                    TextButton(onClick = vm::refresh, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.retry_feed))
+            if (loading || status.feedIssue != null) {
+                item(key = "connection", contentType = "banner") {
+                    Box(Modifier.padding(horizontal = Space.l)) {
+                        SyncNotice(loading, status.feedIssue, vm::refresh)
                     }
                 }
             }
-            if (items.isEmpty() && !loading && !offline) {
+            if (items.isEmpty() && !loading && status.feedIssue == null) {
                 item(key = "empty", contentType = "empty") {
                     if (f == FeedFilter()) EmptyState(stringResource(R.string.empty_public), stringResource(R.string.review_wait))
                     else {

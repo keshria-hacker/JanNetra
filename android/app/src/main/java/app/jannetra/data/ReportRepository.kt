@@ -12,8 +12,10 @@ import kotlinx.coroutines.flow.update
 interface ReportRepository {
     val reports: StateFlow<List<Report>>
     val alerts: StateFlow<List<String>>
-    val loading: StateFlow<Boolean>
-    val offline: StateFlow<Boolean>
+    val sync: StateFlow<SyncStatus>
+    val sessionExpired: StateFlow<Boolean>
+    suspend fun abandonExpiredSession(): Boolean
+    suspend fun retrySession()
     val hasMore: StateFlow<Boolean>
     suspend fun history(): List<Submission>?
     suspend fun withdraw(id: Long): Boolean
@@ -22,7 +24,7 @@ interface ReportRepository {
     suspend fun loadMore()
     suspend fun loadComments(id: Long)
     fun forgetRetry() {}
-    suspend fun create(n: NewReport): Boolean
+    suspend fun create(n: NewReport): SubmissionResult
     suspend fun confirm(id: Long): Boolean
     suspend fun comment(id: Long, text: String, alias: String): Boolean
     suspend fun flag(id: Long): Boolean
@@ -43,8 +45,10 @@ class FakeReportRepository : ReportRepository {
             "61 people confirmed your report.",
         )
     )
-    override val loading: StateFlow<Boolean> = MutableStateFlow(false)
-    override val offline: StateFlow<Boolean> = MutableStateFlow(false)
+    override val sync = MutableStateFlow(SyncStatus())
+    override val sessionExpired = MutableStateFlow(false)
+    override suspend fun abandonExpiredSession() = false
+    override suspend fun retrySession() {}
 
     override suspend fun refresh() {}
     override val hasMore = MutableStateFlow(false)
@@ -61,7 +65,7 @@ class FakeReportRepository : ReportRepository {
     override suspend fun alias(): String? = null
     override suspend fun newAlias(): String? = null
 
-    override suspend fun create(n: NewReport): Boolean {
+    override suspend fun create(n: NewReport): SubmissionResult {
         val r = Report(
             id = System.currentTimeMillis(),
             alias = if (n.freshAlias) Alias.create() else n.alias, city = n.city, category = n.category, whenText = n.whenText,
@@ -73,7 +77,7 @@ class FakeReportRepository : ReportRepository {
             evidenceHash = n.evidenceHash, createdAt = System.currentTimeMillis(),
         )
         state.update { listOf(r) + it }
-        return true
+        return SubmissionResult.Received(r.id)
     }
 
     override suspend fun confirm(id: Long): Boolean {

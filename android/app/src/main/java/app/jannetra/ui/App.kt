@@ -43,13 +43,28 @@ enum class Dest(val label: Int, val icon: ImageVector) {
 fun JanApp(vm: AppViewModel) {
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val covered by vm.covered.collectAsStateWithLifecycle()
+    val endingSession by vm.endingSession.collectAsStateWithLifecycle()
+    val sessionExpired by vm.sessionExpired.collectAsStateWithLifecycle()
+    val sessionError by vm.sessionError.collectAsStateWithLifecycle()
     val p = prefs
     val screens = rememberSaveableStateHolder()
     JanTheme(p?.theme ?: "auto", p?.bigText ?: false) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            if (!covered) sessionError?.let { message ->
+                val dismiss = { vm.sessionError.value = null }
+                AlertDialog(
+                    onDismissRequest = dismiss,
+                    text = { Text(stringResource(message)) },
+                    confirmButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.got_it)) } },
+                )
+            }
             when {
                 p == null -> Unit
                 covered -> CoverScreen { vm.covered.value = false }
+                endingSession -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+                sessionExpired -> SessionRecovery(vm)
                 !p.onboarded -> Onboarding(p, vm)
                 else -> screens.SaveableStateProvider("main") { MainShell(p, vm) }
             }
@@ -68,7 +83,24 @@ fun MainShell(p: UserPrefs, vm: AppViewModel) {
     val ctx = LocalContext.current
     LaunchedEffect(Unit) { vm.events.collect { say(ctx.getString(it)) } }
 
-    UpdateDialog(vm, say)
+    val receipt by vm.receipt.collectAsStateWithLifecycle()
+    receipt?.let { number ->
+        val done = {
+            vm.receipt.value = null
+            if (tab == Dest.Report) tab = Dest.Feed
+        }
+        AlertDialog(
+            onDismissRequest = done,
+            title = { Text(stringResource(R.string.receipt_title, number)) },
+            text = { Text(stringResource(R.string.receipt_detail)) },
+            confirmButton = {
+                Button(onClick = { vm.receipt.value = null; openId = null; tab = Dest.You }) {
+                    Text(stringResource(R.string.my_reports))
+                }
+            },
+            dismissButton = { TextButton(onClick = done) { Text(stringResource(R.string.got_it)) } },
+        )
+    } ?: UpdateDialog(vm, say)
 
     BackHandler(enabled = tab != Dest.Feed) { tab = Dest.Feed }
 
@@ -122,9 +154,7 @@ fun MainShell(p: UserPrefs, vm: AppViewModel) {
                     vm.filter.value = FeedFilter(city = city)
                     tab = Dest.Feed
                 }
-                Dest.Report -> NewReportScreen(vm, p, onOpen = { openId = it }) {
-                    tab = Dest.Feed
-                }
+                Dest.Report -> NewReportScreen(vm, p, onOpen = { openId = it })
                 Dest.Alerts -> AlertsScreen(vm)
                 Dest.You -> YouScreen(vm, p, onOpen = { openId = it }, say = say)
             } }

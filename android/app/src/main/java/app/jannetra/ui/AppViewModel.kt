@@ -15,6 +15,7 @@ import app.jannetra.updates.Updater
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 data class FeedFilter(
@@ -56,8 +57,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    val loading: StateFlow<Boolean> = repo.loading
-    val offline: StateFlow<Boolean> = repo.offline
+    val sync = repo.sync
+    val sessionExpired = repo.sessionExpired
+    val endingSession = MutableStateFlow(false)
+    val restart = MutableStateFlow(false)
+    val sessionError = MutableStateFlow<Int?>(null)
+    val receipt = MutableStateFlow<Long?>(null)
+    val submissionIssue = MutableStateFlow<RequestIssue?>(null)
     val filter = MutableStateFlow(FeedFilter())
     val updater = Updater(app, viewModelScope)
     val covered = MutableStateFlow(false)
@@ -84,6 +90,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     // No report text in DataStore or the activity saved-state bundle.
+    val photoPath = mutableStateOf<String?>(null)
+    val photoHash = mutableStateOf<String?>(null)
+    val freshAlias = mutableStateOf(true)
+    val allowComments = mutableStateOf(false)
     val draftBody = mutableStateOf("")
     val draftOffice = mutableStateOf("")
     val draftAmount = mutableStateOf("")
@@ -98,6 +108,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         draftBody.value = ""
         draftOffice.value = ""
         draftAmount.value = ""
+        freshAlias.value = true
+        allowComments.value = false
+        submissionIssue.value = null
+        val photo = photoPath.value
+        photoPath.value = null
+        photoHash.value = null
+        if (photo != null) viewModelScope.launch(Dispatchers.IO) { File(photo).delete() }
     }
 
     init {
@@ -131,22 +148,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             File(app.cacheDir, "updates").listFiles()?.filter { it.lastModified() < old }?.forEach { it.delete() }
             app.cacheDir.listFiles()?.filter { it.name.startsWith("upload_") && it.lastModified() < old }?.forEach { it.delete() }
         }
-        // Every install gets a random name. With a server, the server's name wins as soon as we can reach it.
         viewModelScope.launch {
-            store.flow.map { it.alias.isBlank() }.distinctUntilChanged().collect { blank ->
-                if (blank) {
-                    val a = repo.alias() ?: Alias.create()
-                    store.edit { this[Keys.alias] = a }
-                }
-            }
+            store.edit { if (this[Keys.alias].isNullOrBlank()) this[Keys.alias] = Alias.create() }
         }
         refresh()
     }
 
-    fun refresh() {
+    fun refresh() = syncAccount(retrySession = false)
+    fun retrySession() = syncAccount(retrySession = true)
+
+    private fun syncAccount(retrySession: Boolean) {
+        if (endingSession.value || sync.value.refreshing || (sessionExpired.value && !retrySession)) return
         viewModelScope.launch {
-            repo.refresh()
-            repo.alias()?.let { a -> if (a != prefs.value?.alias) store.edit { this[Keys.alias] = a } }
+            if (retrySession) repo.retrySession() else repo.refresh()
+            repo.alias()?.let { a ->
+                if (!endingSession.value && a != prefs.value?.alias) store.edit { this[Keys.alias] = a }
+            }
         }
     }
 
@@ -171,7 +188,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 events.emit(R.string.err_network)
                 return@launch
             }
-            store.edit { this[Keys.alias] = a }
+            if (!endingSession.value) store.edit { this[Keys.alias] = a }
         }
     }
 
@@ -190,7 +207,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (report.mine || report.confirmedByMe || !confirmationsInFlight.add(id)) return
         viewModelScope.launch {
             try {
-                if (repo.confirm(id)) store.edit { this[Keys.confirmed] = this[Keys.confirmed].orEmpty() + id.toString() }
+                val confirmed = repo.confirm(id)
+                if (endingSession.value) return@launch
+                if (confirmed) store.edit { this[Keys.confirmed] = this[Keys.confirmed].orEmpty() + id.toString() }
                 else events.emit(R.string.err_network)
             } finally {
                 confirmationsInFlight.remove(id)
@@ -201,24 +220,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** True while our own photo picker or voice screen is open, so "hide when I leave" does not trigger. */
     var awaitingResult = false
 
-    fun create(n: NewReport, onDone: (Boolean) -> Unit) {
-        if (sending.value) return
+    fun create(n: NewReport) {
+        if (sending.value || endingSession.value) return
         sending.value = true
+        submissionIssue.value = null
         viewModelScope.launch {
             try {
                 val photo = n.photoPath?.let { File(it) }
-                if (photo != null && !photo.exists()) {
+                if (photo != null && !withContext(Dispatchers.IO) { photo.exists() }) {
                     events.emit(R.string.photo_gone)
-                    onDone(false)
                     return@launch
                 }
-                val ok = repo.create(n)
-                if (ok) {
-                    photo?.delete()
-                    clearDraft()
-                    events.emit(if (BuildConfig.API_BASE_URL.isBlank()) R.string.demo_saved else R.string.sent_ok)
-                } else events.emit(R.string.err_network)
-                onDone(ok)
+                when (val result = repo.create(n)) {
+                    is SubmissionResult.Received -> {
+                        clearDraft()
+                        historyRevision.update { it + 1 }
+                        if (BuildConfig.API_BASE_URL.isBlank()) events.emit(R.string.demo_saved)
+                        else receipt.value = result.reportId
+                        // Reporting success must never wait for an unrelated feed refresh.
+                        refresh()
+                    }
+                    is SubmissionResult.Failed -> submissionIssue.value = result.issue
+                }
             } finally {
                 sending.value = false
             }
@@ -242,17 +265,43 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun deleteMine() {
+        if (sending.value || endingSession.value) return
         viewModelScope.launch {
             if (repo.deleteMine()) historyRevision.update { it + 1 }
             else events.emit(R.string.err_delete)
         }
     }
 
-    /** The phone is wiped only after the server has confirmed the delete. */
-    fun deleteAccount() {
+    fun deleteAccount() = endSession(deleteRemote = true)
+    fun abandonExpiredSession() = endSession(deleteRemote = false)
+
+    private fun endSession(deleteRemote: Boolean) {
+        if (sending.value || withdrawing.value || !endingSession.compareAndSet(false, true)) return
         viewModelScope.launch {
-            if (repo.deleteAccount()) { clearDraft(); flagged.value = emptySet(); store.edit { clear() }; refresh() }
-            else events.emit(R.string.err_delete)
+            val ended = if (deleteRemote) repo.deleteAccount() else repo.abandonExpiredSession()
+            if (!ended) {
+                endingSession.value = false
+                sessionError.value = if (deleteRemote) R.string.err_delete else R.string.reset_failed
+                return@launch
+            }
+            discardDraft()
+            receipt.value = null
+            store.edit {
+                if (deleteRemote) clear()
+                else {
+                    remove(Keys.alias)
+                    remove(Keys.saved)
+                    remove(Keys.confirmed)
+                    remove(Keys.draft)
+                    remove(Keys.onboarded)
+                }
+            }
+            withContext(Dispatchers.IO) {
+                getApplication<Application>().cacheDir.listFiles()
+                    ?.filter { it.name.startsWith("upload_") }?.forEach { it.delete() }
+            }
+            // A new activity gets a new client. Never carry an old request or saved screen across accounts.
+            restart.value = true
         }
     }
 

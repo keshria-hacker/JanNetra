@@ -35,7 +35,8 @@ See START_HERE.md. Settings live in `server/.env` (copy `.env.example`).
 
 - First launch: `POST /v1/auth/anonymous`. The server makes a random UUID and a random name. No phone, email or name.
 - Access token lasts 15 minutes. Refresh token rotates on every use and only its hash is stored. The token just used stays valid until the new one is used, so a dropped connection does not lose the account.
-- A banned account gets 403, so the app does not silently create a new one. Reinstalling the app still can; Play Integrity (PROMPTS.md, 6) raises the cost.
+- Android 0.4.1 refreshes an expired access token and retries the original request once after successful renewal. If the refresh endpoint returns 401, the app pauses and offers a retry with the saved credentials. Starting over requires confirmation and retires the old client. It does not delete the old account on the server.
+- A banned account gets 403. Access errors, rate limits and temporary outages do not trigger replacement accounts.
 - "New name" changes the name on future posts. Android requests a new public alias by default for each report. Author replies use the report alias. New replies by other readers use a separate random name in each discussion. Earlier comments can still show an account alias. Public report and comment timestamps are rounded down to the UTC day. The database still links activity.
 - Delete account removes the user and cascades to reports, comments, flags, alerts and photo files.
 - Server logging is off. Do the same in your reverse proxy (`log { output discard }` in Caddy, `access_log off;` in nginx).
