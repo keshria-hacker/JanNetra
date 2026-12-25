@@ -1,0 +1,119 @@
+# JanNetra server: how everyone connects
+
+Everything below is running code in `server/` (`npm test` runs 30 end-to-end checks).
+Use it to start, then move the same API to Postgres when you grow.
+
+## 1. The picture
+
+    Phone (Android app)  --HTTPS-->  API server  -->  Database (reports, comments, alerts)
+         ^   anonymous account            |      -->  Photo storage (disk now, S3/R2 later)
+         |                                |      -->  Push (FCM topics per city) [phase 2]
+         +---- live updates (SSE) --------+
+                                          ^
+          Your moderators --admin key-----+--> forward verified reports to authorities
+
+Every phone talks to the same API. That is how all users see the same reports, confirmations and comments.
+
+## 2. Run it and connect the app
+
+See START_HERE.md. Settings live in `server/.env` (copy `.env.example`).
+
+| Setting | Meaning | Default |
+|---|---|---|
+| PORT, HOST | Where it listens. Use HOST=127.0.0.1 behind Caddy | 8787, 0.0.0.0 |
+| JWT_SECRET, ADMIN_KEY | Long random strings. Weak values are refused when NODE_ENV=production | none |
+| TRUST_PROXY | 1 behind Caddy or nginx, so limits see each visitor's address | 0 |
+| SIGNUPS_PER_HOUR | New accounts per IP. Indian mobile networks share IPs, so do not set it too low | 30 |
+| REPORTS_PER_HOUR | Reports per account | 10 |
+| FLAG_THRESHOLD, FLAG_MIN_AGE_HOURS | Flags needed to hide a report, and how old an account must be for its flag to count | 5, 24 |
+| DB_FILE, UPLOAD_DIR | Where data is kept | ./jannetra.db, ./uploads |
+
+## 3. Identity and anonymity
+
+- First launch: `POST /v1/auth/anonymous`. The server makes a random UUID and a random name. No phone, email or name.
+- Access token lasts 15 minutes. Refresh token rotates on every use and only its hash is stored. The token just used stays valid until the new one is used, so a dropped connection does not lose the account.
+- A banned account gets 403, so the app does not silently create a new one. Reinstalling the app still can; Play Integrity (PROMPTS.md, 6) raises the cost.
+- "New name" changes the name on future posts. Old posts keep the old name, so they cannot be linked.
+- Delete account removes the user and cascades to reports, comments, flags, alerts and photo files.
+- Server logging is off. Do the same in your reverse proxy (`log { output discard }` in Caddy, `access_log off;` in nginx).
+- Photos: the app re-encodes them, which removes EXIF (GPS, phone model). The server only accepts JPEG, 5 MB max.
+
+Honest limits: your host and anyone watching the network can still see IP addresses, and a person who loses their phone loses
+the account (there is no recovery yet). Do not promise "100% anonymous". Say "we never ask for or store your identity".
+Next steps: Play Integrity check in `/v1/auth/anonymous` (hook is marked in server.js), a 12-word recovery phrase, Keystore-wrapped tokens.
+
+## 4. API (all JSON, `Authorization: Bearer <accessToken>` except auth)
+
+| Method and path | What it does |
+|---|---|
+| POST /v1/auth/anonymous | Create account. Returns userId, alias, accessToken, refreshToken |
+| POST /v1/auth/refresh {refreshToken} | New tokens (old refresh token stops working) |
+| GET /v1/me | alias, report count, confirmed count, trusted |
+| POST /v1/me/alias | New random name |
+| DELETE /v1/me/reports | Delete all my reports |
+| DELETE /v1/me | Delete my account and everything I own |
+| GET /v1/reports?city&type&q&sort=new/top&before&limit | Feed. Returns items and nextCursor (a report id, pass it as `before`) |
+| GET /v1/reports/{id} | One report |
+| POST /v1/reports | Create. Needs city, category, whenText, body (20 to 500). Optional office, amount, mediaId, evidenceHash, commentsOpen |
+| POST /v1/reports/{id}/confirm | "I saw this too". Once per person. Not on your own report |
+| GET, POST /v1/reports/{id}/comments | List, add (max 300 characters) |
+| POST /v1/reports/{id}/flag | Report abuse. Enough flags from accounts older than a day hide it until a moderator decides |
+| POST /v1/media (multipart "file") | Upload a JPEG. Returns mediaId, sha256 |
+| GET /media/{id}.jpg | The photo (public but unguessable) |
+| GET /v1/alerts | My alerts |
+| GET /v1/stats | Totals, cities, categories, offices |
+| GET /v1/stream | Server-sent events: `report`, `confirm` |
+| GET /admin | Moderation web page |
+| GET /admin/queue | Open, flagged and hidden reports (header `x-admin-key`) |
+| POST /admin/reports/{id} {status 0-3, hidden 0/1, officialResponse} | Moderate. Changing status alerts the author |
+| POST /admin/users/{id}/ban | Ban and hide everything they posted |
+
+Status values: 0 in review, 1 verified, 2 sent to authority, 3 action taken.
+Errors are `{ "error": "code" }` with 400, 401, 403, 404, 415 or 429.
+
+## 5. Data
+
+Tables: users, reports, confirmations, comments, flags, media, alerts (see `db.js`).
+Moving to Postgres: same tables, `bigserial` ids, `timestamptz`, a GIN index on `to_tsvector(title || ' ' || body)` for search,
+PostGIS later for "near me". Ids are sequential, which reveals volume but not people. Switch to random ids if that matters to you.
+
+## 6. Moderation flow
+
+1. New report appears in the feed as "In review". Your team opens `/admin` in a browser and enters the admin key.
+2. Verify: check the evidence, then set status 1. Reject or hide: set hidden 1.
+3. Forward: send it to the right office (email or portal), then set status 2.
+4. Close: when the office replies, save the reply with `officialResponse` and set status 3.
+5. Flags: a post is hidden once enough older accounts flag it. Review it, then restore or ban. A post you have reviewed is never auto-hidden again.
+   Confirmations and flags can still be gamed by someone who prepares many accounts in advance. Treat them as hints, not proof.
+6. Anyone named without proof: remove fast. Keep a short log of who decided what and why.
+The built-in page is enough to start. PROMPTS.md, prompt 2 builds a fuller one with separate moderator logins and a decision history.
+
+## 7. Live updates and push
+
+- Now: pull to refresh, refresh on app open, and `/v1/stream` for events.
+- Next: Firebase Cloud Messaging topics named `city_delhi`, `city_mumbai`. The app subscribes to cities the person follows.
+  When a report is created, the server sends one message to its city topic. No personal data is needed.
+
+## 8. Authorities
+
+Start by hand: moderators email or file on the official portal. Later add a `forwards` table with the office email per city and category,
+and a button in the dashboard that sends a formatted email and records the time. Always keep proof that it was sent.
+
+## 9. Deploy on a VPS (Ubuntu)
+
+1. Point a domain (for example api.yourname.in) at the server.
+2. Install Node 22 and Caddy. `sudo useradd --system jannetra`
+3. Copy `server/` to `/opt/jannetra/server`, then in it: `npm ci --omit=dev` and `cp .env.example .env`.
+4. In `.env`: NODE_ENV=production, long JWT_SECRET and ADMIN_KEY, TRUST_PROXY=1, HOST=127.0.0.1.
+   Make a secret with `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`.
+5. `sudo chown -R jannetra /opt/jannetra`
+6. `sudo cp deploy/jannetra.service /etc/systemd/system/ && sudo systemctl enable --now jannetra`
+7. Put your domain in `deploy/Caddyfile`, copy it to `/etc/caddy/Caddyfile`, `sudo systemctl reload caddy`.
+8. Firewall: open only 22, 80 and 443. Add `deploy/backup.sh` to cron and copy backups to another machine.
+9. Check `https://your-domain/health` shows `{"ok":true}`. Consider limiting `/admin` to your own IP or a VPN.
+
+## 10. Before you launch (talk to a lawyer)
+
+You run a platform where people publish allegations. Get advice on: the IT Rules 2021 duties of an intermediary (grievance officer,
+takedown timelines), the Digital Personal Data Protection Act 2023 (notice, consent, erasure), defamation risk, and how you answer
+government and court requests. Write a privacy policy that matches what the server really stores.

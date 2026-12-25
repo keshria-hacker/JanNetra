@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>JanNetra — Corruption Watch India</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+:root{
+  --bg:#0C1118;--surf:#141C27;--surf2:#1B2535;--bd:#222F40;
+  --acc:#FF4B1F;--live:#22C55E;--tx:#DDE8F4;--tx2:#6E8BA3;--tx3:#3D5569;
+  --nav:#0A0F16;--blue:#4A90E2;--yel:#F59E0B;
+}
+html,body{height:100%;}
+body{
+  font-family:'Noto Sans',system-ui,sans-serif;
+  background:var(--bg);color:var(--tx);
+  max-width:430px;margin:0 auto;
+  display:flex;flex-direction:column;height:100vh;
+  overflow:hidden;position:relative;
+}
+/* STATUS BAR */
+.sb{
+  flex-shrink:0;height:26px;background:var(--bg);
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 16px;font-size:11px;font-weight:600;color:var(--tx);
+}
+/* APP HEADER */
+.ah{
+  flex-shrink:0;display:flex;align-items:center;justify-content:space-between;
+  padding:8px 16px 10px;background:var(--bg);border-bottom:1px solid var(--bd);
+}
+.logo{display:flex;align-items:center;gap:9px;}
+.logo-eye{
+  width:30px;height:30px;background:var(--acc);border-radius:7px;
+  display:grid;place-items:center;font-size:15px;
+}
+.logo-name{font-size:19px;font-weight:700;letter-spacing:-.5px;color:var(--tx);}
+.logo-name em{font-style:normal;color:var(--acc);}
+.hbtns{display:flex;gap:2px;}
+.hbtn{
+  width:38px;height:38px;display:grid;place-items:center;
+  border-radius:9px;background:none;border:none;color:var(--tx2);
+  cursor:pointer;font-size:18px;position:relative;
+}
+.hbtn:active{background:var(--surf);}
+.hbtn.dot::after{
+  content:'';position:absolute;top:7px;right:7px;
+  width:7px;height:7px;background:var(--acc);
+  border-radius:50%;border:1.5px solid var(--bg);
+}
+/* CONTENT */
+.content{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:none;}
+.content::-webkit-scrollbar{display:none;}
+/* SCREENS */
+.scr{display:none;padding-bottom:16px;}
+.scr.on{display:block;}
+/* BOTTOM NAV */
+.bnav{
+  flex-shrink:0;height:58px;background:var(--nav);
+  border-top:1px solid var(--bd);display:flex;z-index:100;
+}
+.nbtn{
+  flex:1;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:3px;border:none;background:none;
+  color:var(--tx3);cursor:pointer;font-family:inherit;
+}
+.nbtn.on{color:var(--acc);}
+.nbtn span:first-child{font-size:19px;line-height:1;}
+.nbtn span:last-child{font-size:10px;font-weight:500;}
+/* FIXED LAYER for FAB */
+.fl{
+  position:fixed;top:0;left:50%;transform:translateX(-50%);
+  width:min(430px,100vw);height:100vh;pointer-events:none;z-index:89;
+}
+/* FAB */
+.fab{
+  position:absolute;bottom:68px;right:16px;
+  width:52px;height:52px;background:var(--acc);
+  border-radius:14px;border:none;cursor:pointer;
+  display:grid;place-items:center;font-size:21px;
+  box-shadow:0 6px 24px rgba(255,75,31,.4);
+  pointer-events:all;transition:transform .12s,box-shadow .12s;
+}
+.fab:active{transform:scale(.92);box-shadow:0 3px 12px rgba(255,75,31,.3);}
+/* SCREEN HEADER */
+.shd{
+  position:sticky;top:0;background:var(--bg);z-index:40;
+  padding:12px 16px 10px;font-size:17px;font-weight:700;
+  border-bottom:1px solid var(--bd);
+  display:flex;align-items:center;justify-content:space-between;
+}
+/* LABEL */
+.lbl{
+  font-size:11.5px;font-weight:600;color:var(--tx3);
+  padding-bottom:8px;margin-bottom:12px;border-bottom:1px solid var(--bd);
+}
+/* BLINK */
+.bdot{
+  width:6px;height:6px;background:var(--live);border-radius:50%;
+  animation:blink 1.6s ease-in-out infinite;flex-shrink:0;
+}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:.3;}}
+/* ───── HOME ───── */
+.live-strip{padding:12px 0 10px;border-bottom:1px solid var(--bd);}
+.strip-lbl{
+  font-size:11px;font-weight:600;color:var(--tx3);
+  padding:0 16px;margin-bottom:10px;
+  display:flex;align-items:center;gap:6px;
+}
+.live-row{
+  display:flex;gap:12px;padding:0 16px;
+  overflow-x:auto;scrollbar-width:none;
+}
+.live-row::-webkit-scrollbar{display:none;}
+.lbub{flex-shrink:0;cursor:pointer;width:72px;}
+.lring{
+  width:72px;height:72px;border-radius:14px;
+  border:2.5px solid var(--live);overflow:hidden;
+  background:var(--surf2);position:relative;
+  display:flex;align-items:center;justify-content:center;font-size:26px;
+}
+.lring.rpl{border-color:var(--bd);}
+.lpip{
+  position:absolute;bottom:5px;left:50%;transform:translateX(-50%);
+  background:var(--live);color:#000;font-size:8.5px;font-weight:700;
+  padding:1.5px 5px;border-radius:3px;
+}
+.lring.rpl .lpip{background:var(--yel);}
+.leye{
+  position:absolute;top:4px;right:4px;
+  background:rgba(0,0,0,.65);color:#ddd;
+  font-size:8px;font-weight:600;padding:2px 4px;border-radius:3px;
+}
+.lname{font-size:10.5px;font-weight:500;color:var(--tx);text-align:center;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.lloc{font-size:9.5px;color:var(--tx3);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+/* POSTS */
+.post{padding:13px 16px;border-bottom:1px solid var(--bd);cursor:pointer;}
+.post:active{background:var(--surf);}
+.post.brk{border-left:3px solid var(--acc);padding-left:13px;}
+.bflag{
+  font-size:10px;font-weight:700;color:var(--acc);margin-bottom:7px;
+  display:flex;align-items:center;gap:5px;
+}
+.bflag::before{
+  content:'';width:5px;height:5px;background:var(--acc);
+  border-radius:50%;animation:blink 1s ease-in-out infinite;
+}
+.ph{display:flex;align-items:center;gap:10px;margin-bottom:9px;}
+.ava{
+  width:36px;height:36px;border-radius:50%;background:var(--surf2);
+  display:flex;align-items:center;justify-content:center;
+  font-size:16px;flex-shrink:0;position:relative;
+}
+.ava.v::after{
+  content:'✓';position:absolute;bottom:-1px;right:-1px;
+  width:13px;height:13px;background:var(--blue);border-radius:50%;
+  font-size:7px;font-weight:700;color:#fff;
+  display:flex;align-items:center;justify-content:center;
+  border:1.5px solid var(--bg);line-height:13px;text-align:center;
+}
+.pm{flex:1;min-width:0;}
+.pn{font-size:13px;font-weight:600;color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.pl{font-size:11.5px;color:var(--tx2);}
+.tag{font-size:10.5px;padding:2px 7px;border-radius:4px;font-weight:600;flex-shrink:0;}
+.t-pol{background:rgba(255,75,31,.13);color:#FF6B42;}
+.t-pds{background:rgba(34,197,94,.11);color:#22C55E;}
+.t-tr{background:rgba(245,158,11,.12);color:#F59E0B;}
+.t-of{background:rgba(74,144,226,.12);color:#4A90E2;}
+.t-hl{background:rgba(236,72,153,.12);color:#EC4899;}
+.t-ed{background:rgba(139,92,246,.12);color:#8B5CF6;}
+.ptitle{font-size:14.5px;font-weight:600;color:var(--tx);line-height:1.35;margin-bottom:4px;}
+.pbody{font-size:13px;color:var(--tx2);line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.pmedia{
+  margin:9px 0;border-radius:9px;overflow:hidden;
+  background:var(--surf2);height:168px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:40px;opacity:.2;position:relative;
+}
+.pmedia>span{opacity:1;}
+.mtag{
+  position:absolute;top:8px;left:8px;
+  background:rgba(0,0,0,.65);color:#e0e0e0;
+  font-size:10.5px;font-weight:600;padding:2.5px 7px;border-radius:4px;opacity:1;
+}
+.pft{display:flex;align-items:center;gap:16px;margin-top:8px;}
+.act{
+  display:flex;align-items:center;gap:5px;
+  font-size:12.5px;color:var(--tx3);
+  background:none;border:none;cursor:pointer;font-family:inherit;padding:3px 0;
+}
+.act.vt{color:var(--acc);}
+.atime{margin-left:auto;font-size:11px;color:var(--tx3);}
+/* ───── MAP ───── */
+.frow{
+  display:flex;gap:8px;padding:11px 16px;
+  overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--bd);
+}
+.frow::-webkit-scrollbar{display:none;}
+.chip{
+  flex-shrink:0;padding:6px 13px;border-radius:20px;
+  border:1px solid var(--bd);background:none;
+  color:var(--tx2);font-size:12.5px;font-family:inherit;cursor:pointer;
+}
+.chip.on{background:var(--acc);border-color:var(--acc);color:#fff;}
+.mapwrap{width:100%;height:230px;background:var(--surf);overflow:hidden;}
+.srow{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;border-bottom:1px solid var(--bd);}
+.sc{padding:14px 10px;text-align:center;border-right:1px solid var(--bd);}
+.sc:last-child{border-right:none;}
+.sn{font-size:18px;font-weight:700;color:var(--tx);}
+.sl{font-size:10px;color:var(--tx3);margin-top:2px;}
+.tlist{padding:16px;}
+.tit{
+  display:flex;align-items:center;padding:10px 0;
+  border-bottom:1px solid var(--bd);gap:12px;cursor:pointer;
+}
+.tit:last-child{border-bottom:none;}
+.trk{font-size:15px;font-weight:700;color:var(--tx3);width:22px;text-align:center;flex-shrink:0;}
+.ti{flex:1;}
+.ttag{font-size:13.5px;font-weight:600;color:var(--tx);}
+.tsub{font-size:11.5px;color:var(--tx3);margin-top:1px;}
+/* ───── REPORT FORM ───── */
+.fb{padding:16px;}
+.catg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:20px;}
+.cat{
+  background:var(--surf);border:1.5px solid var(--bd);
+  border-radius:10px;padding:11px 6px;text-align:center;cursor:pointer;
+}
+.cat.sel{border-color:var(--acc);background:rgba(255,75,31,.07);}
+.ci{font-size:22px;display:block;margin-bottom:4px;}
+.cl{font-size:10.5px;color:var(--tx2);}
+.fi{
+  width:100%;background:var(--surf);border:1.5px solid var(--bd);
+  border-radius:10px;padding:11px 13px;color:var(--tx);
+  font-family:inherit;font-size:13.5px;margin-bottom:14px;
+  outline:none;resize:none;
+}
+.fi:focus{border-color:var(--acc);}
+.fi::placeholder{color:var(--tx3);}
+.evrow{display:flex;gap:8px;margin-bottom:20px;}
+.evbtn{
+  flex:1;background:var(--surf);border:1.5px dashed var(--bd);
+  border-radius:10px;padding:14px 6px;display:flex;flex-direction:column;
+  align-items:center;gap:5px;cursor:pointer;font-family:inherit;
+}
+.evbtn.lv{border-color:var(--live);background:rgba(34,197,94,.05);}
+.eico{font-size:20px;}
+.elbl{font-size:11px;color:var(--tx2);}
+.evbtn.lv .elbl{color:var(--live);}
+/* CROSS-POST */
+.cprow{display:flex;align-items:center;padding:12px 0;border-bottom:1px solid var(--bd);}
+.cprow:last-child{border-bottom:none;}
+.cpico{width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0;margin-right:11px;}
+.cpname{font-size:13.5px;font-weight:500;}
+.cpsub{font-size:11.5px;color:var(--tx3);}
+.tgl{
+  width:42px;height:23px;background:var(--bd);border-radius:12px;
+  position:relative;cursor:pointer;flex-shrink:0;transition:background .18s;
+}
+.tgl.on{background:var(--acc);}
+.tgl::after{
+  content:'';width:17px;height:17px;background:#fff;border-radius:50%;
+  position:absolute;top:3px;left:3px;transition:transform .18s;
+}
+.tgl.on::after{transform:translateX(19px);}
+.sbtn{
+  width:100%;background:var(--acc);color:#fff;border:none;border-radius:11px;
+  padding:14px;font-size:14.5px;font-weight:600;font-family:inherit;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;
+}
+.sbtn:active{opacity:.85;}
+.fnote{text-align:center;font-size:11.5px;color:var(--tx3);line-height:1.5;margin-top:12px;}
+/* ───── PROFILE ───── */
+.ptop{
+  display:flex;align-items:center;gap:14px;
+  padding:20px 16px 16px;border-bottom:1px solid var(--bd);
+}
+.pava{
+  width:60px;height:60px;border-radius:50%;background:var(--surf2);
+  display:flex;align-items:center;justify-content:center;
+  font-size:26px;border:2px solid var(--acc);flex-shrink:0;
+}
+.pname{font-size:16px;font-weight:700;}
+.psub{font-size:12px;color:var(--tx2);margin-top:2px;}
+.tpill{
+  display:inline-flex;align-items:center;gap:4px;
+  background:rgba(245,158,11,.12);color:var(--yel);
+  padding:3px 8px;border-radius:4px;font-size:11px;font-weight:600;margin-top:6px;
+}
+.pst{display:flex;border-bottom:1px solid var(--bd);}
+.ps{flex:1;padding:13px;text-align:center;border-right:1px solid var(--bd);}
+.ps:last-child{border-right:none;}
+.psn{font-size:19px;font-weight:700;}
+.psl{font-size:10.5px;color:var(--tx3);}
+.mlist{padding:16px;}
+.mit{
+  display:flex;align-items:center;padding:12px 0;
+  border-bottom:1px solid var(--bd);gap:11px;cursor:pointer;
+}
+.mit:last-child{border-bottom:none;}
+.mico{
+  width:36px;height:36px;background:var(--surf);border-radius:9px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:17px;flex-shrink:0;
+}
+.mt_{flex:1;}
+.mtt{font-size:13.5px;font-weight:500;}
+.mts{font-size:11.5px;color:var(--tx3);}
+.marr{font-size:14px;color:var(--tx3);}
+/* ───── NOTIFICATIONS ───── */
+.notif{
+  display:flex;gap:11px;padding:13px 16px;
+  border-bottom:1px solid var(--bd);cursor:pointer;
+}
+.notif.nw{background:rgba(255,75,31,.04);}
+.notif:active{background:var(--surf);}
+.nava{
+  width:40px;height:40px;border-radius:50%;background:var(--surf2);
+  display:flex;align-items:center;justify-content:center;
+  font-size:17px;flex-shrink:0;
+}
+.nbody{flex:1;}
+.ntxt{font-size:13px;color:var(--tx);line-height:1.4;}
+.ntxt strong{font-weight:600;}
+.ntime{font-size:11px;color:var(--tx3);margin-top:3px;}
+.ndot{width:7px;height:7px;background:var(--acc);border-radius:50%;align-self:center;flex-shrink:0;}
+/* ───── LIVE OVERLAY ───── */
+.lov{
+  display:none;position:fixed;
+  top:0;left:50%;transform:translateX(-50%);
+  width:min(430px,100vw);height:100vh;
+  background:#000;z-index:200;flex-direction:column;
+}
+.lov.show{display:flex;}
+.lcam{
+  flex:1;background:#090E15;position:relative;
+  display:flex;align-items:center;justify-content:center;
+  font-size:60px;color:rgba(255,255,255,.1);
+}
+.lhud{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:16px;}
+.lhtop{display:flex;align-items:center;justify-content:space-between;}
+.lpill{
+  background:#e63535;color:#fff;padding:4px 10px;border-radius:5px;
+  font-size:12px;font-weight:700;display:flex;align-items:center;gap:5px;
+}
+.lpill span{width:5px;height:5px;background:#fff;border-radius:50%;animation:blink 1s ease-in-out infinite;display:inline-block;}
+.lviews{background:rgba(0,0,0,.6);color:#ddd;padding:4px 9px;border-radius:5px;font-size:12px;}
+.lcls{
+  background:rgba(0,0,0,.55);border:none;color:#fff;
+  width:32px;height:32px;border-radius:50%;font-size:15px;cursor:pointer;display:grid;place-items:center;
+}
+.lcoms{display:flex;flex-direction:column;gap:4px;}
+.lcom{color:rgba(255,255,255,.85);font-size:12px;text-shadow:0 1px 3px rgba(0,0,0,.8);}
+.lcom strong{font-weight:700;}
+.lpanel{background:rgba(9,14,21,.97);padding:14px 16px 20px;}
+.linput{
+  width:100%;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);
+  border-radius:8px;padding:9px 13px;color:#fff;font-family:inherit;
+  font-size:13.5px;outline:none;margin-bottom:10px;
+}
+.lplats{display:flex;align-items:center;gap:7px;margin-bottom:12px;}
+.lplbl{font-size:11px;color:rgba(255,255,255,.4);flex-shrink:0;}
+.ptag{
+  padding:4px 9px;border-radius:5px;font-size:11.5px;font-weight:600;
+  cursor:pointer;border:1.5px solid transparent;opacity:.4;
+}
+.ptag.on{opacity:1;}
+.pyt{background:rgba(255,0,0,.15);color:#ff5555;border-color:#ff5555;}
+.pfb{background:rgba(24,119,242,.15);color:#5a9fe0;border-color:#5a9fe0;}
+.ptw{background:rgba(29,161,242,.15);color:#4eb5f1;border-color:#4eb5f1;}
+.lctrl{display:flex;gap:8px;}
+.lc{
+  flex:1;padding:12px;border-radius:10px;border:none;
+  font-family:inherit;font-size:13.5px;font-weight:600;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:6px;
+}
+.lce{background:rgba(255,255,255,.1);color:#fff;}
+.lcg{background:#e63535;color:#fff;}
+/* TOAST */
+#toast{
+  display:none;
+  position:fixed;bottom:72px;left:50%;transform:translateX(-50%);
+  background:var(--surf2);color:var(--tx);
+  padding:11px 18px;border-radius:10px;font-size:13px;font-weight:500;
+  z-index:300;border:1px solid var(--bd);
+  box-shadow:0 4px 20px rgba(0,0,0,.4);
+  max-width:86%;text-align:center;line-height:1.4;
+}
+</style>
+</head>
+<body>
+
+<!-- Status Bar -->
+<div class="sb">
+  <span>9:41</span>
+  <span style="display:flex;align-items:center;gap:5px;">
+    <span style="font-size:10px;letter-spacing:1px;">▲◾◾◾</span>
+    <span>📶</span><span>🔋</span>
+  </span>
+</div>
+
+<!-- App Header -->
+<div class="ah" id="appHdr">
+  <div class="logo">
+    <div class="logo-eye">👁</div>
+    <div class="logo-name">Jan<em>Netra</em></div>
+  </div>
+  <div class="hbtns">
+    <button class="hbtn">🔍</button>
+    <button class="hbtn dot" onclick="go('notif')">🔔</button>
+  </div>
+</div>
+
+<!-- Content Area -->
+<div class="content">
+
+  <!-- ────── HOME ────── -->
+  <div class="scr on" id="s-home">
+
+    <div class="live-strip">
+      <div class="strip-lbl">
+        <span class="bdot"></span>
+        Live right now &mdash; 5 active streams
+      </div>
+      <div class="live-row">
+        <div class="lbub" onclick="openLive()">
+          <div class="lring" style="background:#162A1E;">🚦
+            <span class="leye">👁 2.4k</span>
+            <span class="lpip">LIVE</span>
+          </div>
+          <div class="lname">Rajan K.</div>
+          <div class="lloc">ITO, Delhi</div>
+        </div>
+        <div class="lbub" onclick="openLive()">
+          <div class="lring" style="background:#162030;">🏥
+            <span class="leye">👁 891</span>
+            <span class="lpip">LIVE</span>
+          </div>
+          <div class="lname">Priya S.</div>
+          <div class="lloc">Dharavi, Mumbai</div>
+        </div>
+        <div class="lbub" onclick="openLive()">
+          <div class="lring" style="background:#1E1630;">🏗️
+            <span class="leye">👁 445</span>
+            <span class="lpip">LIVE</span>
+          </div>
+          <div class="lname">Suresh G.</div>
+          <div class="lloc">Bhopal</div>
+        </div>
+        <div class="lbub">
+          <div class="lring rpl" style="background:#1E1E16;">🎓
+            <span class="leye">👁 312</span>
+            <span class="lpip">REPLAY</span>
+          </div>
+          <div class="lname">Anita R.</div>
+          <div class="lloc">Jaipur</div>
+        </div>
+        <div class="lbub" onclick="openLive()">
+          <div class="lring" style="background:#162028;">🚓
+            <span class="leye">👁 1.8k</span>
+            <span class="lpip">LIVE</span>
+          </div>
+          <div class="lname">Vikram N.</div>
+          <div class="lloc">Chennai</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Breaking Post -->
+    <div class="post brk">
+      <div class="bflag">Breaking</div>
+      <div class="ph">
+        <div class="ava v">👮</div>
+        <div class="pm">
+          <div class="pn">Rahul Mehta</div>
+          <div class="pl">📍 Connaught Place, Delhi</div>
+        </div>
+        <span class="tag t-pol">Police</span>
+      </div>
+      <div class="ptitle">Traffic cop demanding ₹500 bribe at CP roundabout — no reason given</div>
+      <div class="pbody">Constable no. 4782 stopped my vehicle and is demanding cash. He's been at this roundabout since 10 AM doing the same to every other car.</div>
+      <div class="pmedia">📹<span class="mtag">Video · 2:14</span></div>
+      <div class="pft">
+        <button class="act vt" onclick="this.classList.toggle('vt');event.stopPropagation()">▲ 1.2k</button>
+        <button class="act">💬 94</button>
+        <button class="act">🔗</button>
+        <span class="atime">23 min</span>
+      </div>
+    </div>
+
+    <!-- PDS Post -->
+    <div class="post">
+      <div class="ph">
+        <div class="ava">🧑</div>
+        <div class="pm">
+          <div class="pn">Meena Iyer</div>
+          <div class="pl">📍 Dharavi, Mumbai</div>
+        </div>
+        <span class="tag t-pds">PDS</span>
+      </div>
+      <div class="ptitle">Ration dealer diverting subsidized rice to black market for 3 months</div>
+      <div class="pbody">Dealer says "stock not arrived" but I saw his godown being loaded on to trucks at night. 40 families in our colony are affected.</div>
+      <div class="pmedia" style="height:155px;">📷<span class="mtag">3 photos</span></div>
+      <div class="pft">
+        <button class="act" onclick="this.classList.toggle('vt');event.stopPropagation()">▲ 847</button>
+        <button class="act">💬 56</button>
+        <button class="act">🔗</button>
+        <span class="atime">1 hr</span>
+      </div>
+    </div>
+
+    <!-- RTO Post -->
+    <div class="post">
+      <div class="ph">
+        <div class="ava v">🧔</div>
+        <div class="pm">
+          <div class="pn">Deepak Singh</div>
+          <div class="pl">📍 Bhopal, Madhya Pradesh</div>
+        </div>
+        <span class="tag t-of">Govt. Office</span>
+      </div>
+      <div class="ptitle">RTO clerk asking ₹2,000 for driving licence renewal — it's free online</div>
+      <div class="pbody">Applied on Sarathi portal correctly. Clerk at counter 7 claims "server down" and asks for cash. RTI filed. This racket runs at every window.</div>
+      <div class="pft">
+        <button class="act" onclick="this.classList.toggle('vt');event.stopPropagation()">▲ 423</button>
+        <button class="act">💬 31</button>
+        <button class="act">🔗</button>
+        <span class="atime">2 hr</span>
+      </div>
+    </div>
+
+    <!-- Hospital Post -->
+    <div class="post">
+      <div class="ph">
+        <div class="ava">👩</div>
+        <div class="pm">
+          <div class="pn">Kavitha Rajan</div>
+          <div class="pl">📍 KR Hospital, Bengaluru</div>
+        </div>
+        <span class="tag t-hl">Healthcare</span>
+      </div>
+      <div class="ptitle">Govt hospital doctor redirecting senior citizens to his private clinic</div>
+      <div class="pbody">OPD doctor refused to examine my mother without tests at his Jayanagar clinic. Three other families reported the same doctor today.</div>
+      <div class="pft">
+        <button class="act" onclick="this.classList.toggle('vt');event.stopPropagation()">▲ 612</button>
+        <button class="act">💬 48</button>
+        <button class="act">🔗</button>
+        <span class="atime">3 hr</span>
+      </div>
+    </div>
+
+    <!-- Toll Post -->
+    <div class="post">
+      <div class="ph">
+        <div class="ava">🧑‍💼</div>
+        <div class="pm">
+          <div class="pn">Arjun Nair</div>
+          <div class="pl">📍 NH66, Thiruvananthapuram</div>
+        </div>
+        <span class="tag t-tr">Traffic</span>
+      </div>
+      <div class="ptitle">Highway toll collecting ₹80 instead of ₹40 — no receipt, no FASTag scan</div>
+      <div class="pbody">Kazhakuttom toll plaza workers pocketing double for 2 weeks. They skip FASTag entirely for cash. I recorded the collector's face on video.</div>
+      <div class="pmedia" style="height:145px;">🎥<span class="mtag">Video · 0:47</span></div>
+      <div class="pft">
+        <button class="act" onclick="this.classList.toggle('vt');event.stopPropagation()">▲ 298</button>
+        <button class="act">💬 19</button>
+        <button class="act">🔗</button>
+        <span class="atime">5 hr</span>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ────── MAP ────── -->
+  <div class="scr" id="s-map">
+    <div class="shd">Explore India</div>
+    <div class="frow">
+      <button class="chip on" onclick="setChip(this)">All India</button>
+      <button class="chip" onclick="setChip(this)">Delhi NCR</button>
+      <button class="chip" onclick="setChip(this)">Mumbai</button>
+      <button class="chip" onclick="setChip(this)">Bengaluru</button>
+      <button class="chip" onclick="setChip(this)">Chennai</button>
+      <button class="chip" onclick="setChip(this)">Kolkata</button>
+      <button class="chip" onclick="setChip(this)">Hyderabad</button>
+    </div>
+
+    <!-- India SVG Map -->
+    <div class="mapwrap">
+      <svg viewBox="80 20 340 460" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;">
+        <rect x="80" y="20" width="340" height="460" fill="#141C27"/>
+        <path fill="#1B2535" stroke="#253347" stroke-width=".6"
+          d="M180,32 L200,27 L230,32 L268,38 L308,44 L336,54 L362,68 L382,82 L394,98 L390,118 L376,128 L368,144 L373,164 L366,184 L350,204 L344,224 L332,246 L320,268 L308,292 L304,312 L308,334 L314,356 L318,372 L306,392 L290,408 L273,424 L260,440 L250,456 L246,470 L250,482 L248,494 L243,504 L238,498 L234,486 L229,474 L224,462 L216,452 L208,440 L202,424 L194,408 L184,396 L172,382 L162,366 L152,350 L146,334 L143,316 L140,298 L131,281 L123,264 L116,248 L110,232 L106,216 L102,200 L98,184 L95,168 L92,152 L90,136 L92,120 L98,104 L107,92 L118,80 L130,70 L146,58 L160,48 Z"/>
+        <path fill="#1B2535" stroke="#253347" stroke-width=".6"
+          d="M350,128 L368,122 L388,118 L408,124 L424,136 L434,150 L437,166 L430,178 L418,186 L402,182 L386,172 L373,158 Z"/>
+        <path fill="#1B2535" stroke="#253347" stroke-width=".6"
+          d="M178,32 L196,26 L208,16 L224,11 L238,13 L248,22 L244,36 L228,42 L212,39 L198,35 Z"/>
+        <circle cx="434" cy="374" r="7" fill="#1B2535" stroke="#253347" stroke-width=".6"/>
+        <circle cx="439" cy="393" r="4.5" fill="#1B2535" stroke="#253347" stroke-width=".6"/>
+        <!-- State lines -->
+        <line x1="198" y1="27" x2="200" y2="128" stroke="#253347" stroke-width=".7" opacity=".7"/>
+        <line x1="200" y1="128" x2="158" y2="158" stroke="#253347" stroke-width=".7" opacity=".7"/>
+        <line x1="200" y1="128" x2="248" y2="150" stroke="#253347" stroke-width=".7" opacity=".7"/>
+        <line x1="248" y1="150" x2="268" y2="200" stroke="#253347" stroke-width=".7" opacity=".7"/>
+        <line x1="158" y1="158" x2="178" y2="220" stroke="#253347" stroke-width=".7" opacity=".7"/>
+        <line x1="178" y1="220" x2="220" y2="240" stroke="#253347" stroke-width=".7" opacity=".7"/>
+        <line x1="220" y1="240" x2="268" y2="200" stroke="#253347" stroke-width=".7" opacity=".7"/>
+        <line x1="220" y1="240" x2="198" y2="292" stroke="#253347" stroke-width=".7" opacity=".7"/>
+        <line x1="198" y1="292" x2="238" y2="312" stroke="#253347" stroke-width=".7" opacity=".7"/>
+        <line x1="238" y1="312" x2="278" y2="292" stroke="#253347" stroke-width=".7" opacity=".7"/>
+        <line x1="278" y1="292" x2="268" y2="200" stroke="#253347" stroke-width=".7" opacity=".7"/>
+        <line x1="198" y1="292" x2="183" y2="352" stroke="#253347" stroke-width=".7" opacity=".7"/>
+        <line x1="183" y1="352" x2="220" y2="372" stroke="#253347" stroke-width=".7" opacity=".7"/>
+        <line x1="220" y1="372" x2="256" y2="360" stroke="#253347" stroke-width=".7" opacity=".7"/>
+        <line x1="256" y1="360" x2="238" y2="312" stroke="#253347" stroke-width=".7" opacity=".7"/>
+        <!-- Delhi hotspot -->
+        <circle cx="213" cy="98" r="14" fill="rgba(255,75,31,.12)">
+          <animate attributeName="r" from="10" to="20" dur="2s" repeatCount="indefinite"/>
+          <animate attributeName="opacity" from=".4" to="0" dur="2s" repeatCount="indefinite"/>
+        </circle>
+        <circle cx="213" cy="98" r="6" fill="rgba(255,75,31,.85)"/>
+        <text x="222" y="95" fill="#FF6B42" font-size="9" font-family="sans-serif" font-weight="700">Delhi</text>
+        <text x="220" y="106" fill="#FF6B42" font-size="8" font-family="sans-serif">142 reports</text>
+        <!-- Mumbai -->
+        <circle cx="163" cy="258" r="12" fill="rgba(245,158,11,.12)">
+          <animate attributeName="r" from="8" to="17" dur="2.3s" repeatCount="indefinite"/>
+          <animate attributeName="opacity" from=".4" to="0" dur="2.3s" repeatCount="indefinite"/>
+        </circle>
+        <circle cx="163" cy="258" r="5.5" fill="rgba(245,158,11,.9)"/>
+        <text x="173" y="256" fill="#F59E0B" font-size="9" font-family="sans-serif" font-weight="700">Mumbai</text>
+        <text x="171" y="265" fill="#F59E0B" font-size="8" font-family="sans-serif">98 reports</text>
+        <!-- Bengaluru -->
+        <circle cx="207" cy="378" r="10" fill="rgba(255,75,31,.1)">
+          <animate attributeName="r" from="7" to="15" dur="1.8s" repeatCount="indefinite"/>
+          <animate attributeName="opacity" from=".4" to="0" dur="1.8s" repeatCount="indefinite"/>
+        </circle>
+        <circle cx="207" cy="378" r="5" fill="rgba(255,75,31,.7)"/>
+        <text x="216" y="376" fill="#FF6B42" font-size="8.5" font-family="sans-serif" font-weight="700">Bengaluru</text>
+        <text x="214" y="385" fill="#FF6B42" font-size="7.5" font-family="sans-serif">67 reports</text>
+        <!-- Kolkata -->
+        <circle cx="298" cy="198" r="9" fill="rgba(74,144,226,.12)">
+          <animate attributeName="r" from="6" to="13" dur="2.5s" repeatCount="indefinite"/>
+          <animate attributeName="opacity" from=".4" to="0" dur="2.5s" repeatCount="indefinite"/>
+        </circle>
+        <circle cx="298" cy="198" r="4.5" fill="rgba(74,144,226,.8)"/>
+        <text x="306" y="196" fill="#4A90E2" font-size="8.5" font-family="sans-serif" font-weight="700">Kolkata</text>
+        <text x="304" y="205" fill="#4A90E2" font-size="7.5" font-family="sans-serif">54 reports</text>
+        <!-- Hyderabad -->
+        <circle cx="228" cy="328" r="4" fill="rgba(139,92,246,.75)"/>
+        <!-- Chennai -->
+        <circle cx="242" cy="416" r="3.5" fill="rgba(255,75,31,.55)"/>
+        <!-- Jaipur -->
+        <circle cx="182" cy="148" r="3" fill="rgba(245,158,11,.6)"/>
+        <!-- Bhopal -->
+        <circle cx="208" cy="218" r="3" fill="rgba(245,158,11,.6)"/>
+        <!-- Legend -->
+        <rect x="322" y="22" width="94" height="64" rx="5" fill="rgba(20,28,39,.94)" stroke="#222F40" stroke-width=".7"/>
+        <circle cx="334" cy="37" r="3.5" fill="rgba(255,75,31,.85)"/>
+        <text x="342" y="41" fill="#6E8BA3" font-size="8.5" font-family="sans-serif">High · 80+ reports</text>
+        <circle cx="334" cy="52" r="3.5" fill="rgba(245,158,11,.85)"/>
+        <text x="342" y="56" fill="#6E8BA3" font-size="8.5" font-family="sans-serif">Mid · 40–80</text>
+        <circle cx="334" cy="67" r="3.5" fill="rgba(74,144,226,.8)"/>
+        <text x="342" y="71" fill="#6E8BA3" font-size="8.5" font-family="sans-serif">Low · under 40</text>
+      </svg>
+    </div>
+
+    <div class="srow">
+      <div class="sc"><div class="sn">8,412</div><div class="sl">This month</div></div>
+      <div class="sc"><div class="sn">28</div><div class="sl">States</div></div>
+      <div class="sc"><div class="sn">134</div><div class="sl">Actions</div></div>
+      <div class="sc"><div class="sn">41k</div><div class="sl">Users</div></div>
+    </div>
+
+    <div class="tlist">
+      <div class="lbl">Trending this week</div>
+      <div class="tit"><div class="trk">1</div><div class="ti"><div class="ttag">#TrafficBribe</div><div class="tsub">2,841 reports · Delhi, Mumbai, Pune</div></div><span style="color:var(--acc);font-size:12px;">↗</span></div>
+      <div class="tit"><div class="trk">2</div><div class="ti"><div class="ttag">#RationScam</div><div class="tsub">1,492 reports · UP, Bihar, MP</div></div><span style="color:var(--acc);font-size:12px;">↗</span></div>
+      <div class="tit"><div class="trk">3</div><div class="ti"><div class="ttag">#RTOBribery</div><div class="tsub">987 reports · Nationwide</div></div><span style="color:var(--tx3);font-size:12px;">→</span></div>
+      <div class="tit"><div class="trk">4</div><div class="ti"><div class="ttag">#HospitalCuts</div><div class="tsub">734 reports · Bengaluru, Hyderabad</div></div><span style="color:var(--acc);font-size:12px;">↗</span></div>
+      <div class="tit"><div class="trk">5</div><div class="ti"><div class="ttag">#SchoolFeeScam</div><div class="tsub">521 reports · Various cities</div></div><span style="color:var(--live);font-size:12px;">↘</span></div>
+    </div>
+  </div>
+
+  <!-- ────── REPORT ────── -->
+  <div class="scr" id="s-report">
+    <div class="shd" style="top:0;">
+      <span>New Report</span>
+      <button onclick="go('home')" style="background:none;border:none;color:var(--tx2);font-size:22px;cursor:pointer;line-height:1;">✕</button>
+    </div>
+    <div class="fb">
+      <div class="lbl">What kind of corruption?</div>
+      <div class="catg">
+        <div class="cat sel" onclick="pickCat(this)"><span class="ci">🚦</span><span class="cl">Traffic</span></div>
+        <div class="cat" onclick="pickCat(this)"><span class="ci">🌾</span><span class="cl">PDS/Ration</span></div>
+        <div class="cat" onclick="pickCat(this)"><span class="ci">👮</span><span class="cl">Police</span></div>
+        <div class="cat" onclick="pickCat(this)"><span class="ci">🏛️</span><span class="cl">Govt. Office</span></div>
+        <div class="cat" onclick="pickCat(this)"><span class="ci">🏥</span><span class="cl">Healthcare</span></div>
+        <div class="cat" onclick="pickCat(this)"><span class="ci">🎓</span><span class="cl">Education</span></div>
+        <div class="cat" onclick="pickCat(this)"><span class="ci">🏗️</span><span class="cl">Infra</span></div>
+        <div class="cat" onclick="pickCat(this)"><span class="ci">⚡</span><span class="cl">Electricity</span></div>
+        <div class="cat" onclick="pickCat(this)"><span class="ci">📋</span><span class="cl">Other</span></div>
+      </div>
+
+      <div class="lbl">Location</div>
+      <input type="text" class="fi" placeholder="📍  Area, City, State" value="Connaught Place, New Delhi"/>
+
+      <div class="lbl">What happened?</div>
+      <textarea class="fi" rows="4" placeholder="Be specific — badge number, time, amount demanded, names if known..."></textarea>
+
+      <div class="lbl">Add evidence</div>
+      <div class="evrow">
+        <button class="evbtn lv" onclick="openLive()"><span class="eico">🔴</span><span class="elbl">Go Live</span></button>
+        <button class="evbtn"><span class="eico">🎥</span><span class="elbl">Video</span></button>
+        <button class="evbtn"><span class="eico">📷</span><span class="elbl">Photo</span></button>
+        <button class="evbtn"><span class="eico">🎤</span><span class="elbl">Audio</span></button>
+      </div>
+
+      <div class="lbl">Cross-post to your accounts</div>
+      <div style="margin-bottom:18px;">
+        <div class="cprow">
+          <div class="cpico" style="background:rgba(255,0,0,.1);">▶️</div>
+          <div style="flex:1;"><div class="cpname">YouTube</div><div class="cpsub">Connected · @rahulindia</div></div>
+          <div class="tgl on" onclick="this.classList.toggle('on')"></div>
+        </div>
+        <div class="cprow">
+          <div class="cpico" style="background:rgba(24,119,242,.1);">🔷</div>
+          <div style="flex:1;"><div class="cpname">Facebook</div><div class="cpsub">Connected · Rahul M.</div></div>
+          <div class="tgl" onclick="this.classList.toggle('on')"></div>
+        </div>
+        <div class="cprow">
+          <div class="cpico" style="background:rgba(29,161,242,.1);">🐦</div>
+          <div style="flex:1;"><div class="cpname">Twitter / X</div><div class="cpsub">Not connected</div></div>
+          <span style="font-size:12px;color:var(--blue);font-weight:600;cursor:pointer;">Connect</span>
+        </div>
+        <div class="cprow">
+          <div class="cpico" style="background:rgba(37,211,102,.08);">💬</div>
+          <div style="flex:1;"><div class="cpname">WhatsApp Status</div><div class="cpsub">Connected</div></div>
+          <div class="tgl on" onclick="this.classList.toggle('on')"></div>
+        </div>
+        <div class="cprow" style="border-bottom:none;">
+          <div class="cpico" style="background:rgba(131,58,180,.1);">📸</div>
+          <div style="flex:1;"><div class="cpname">Instagram</div><div class="cpsub">Connected · @rahul.reports</div></div>
+          <div class="tgl" onclick="this.classList.toggle('on')"></div>
+        </div>
+      </div>
+
+      <button class="sbtn" onclick="toast('Report submitted! Posting to YouTube & WhatsApp now...')">📢 Submit Report</button>
+      <div class="fnote">Reports go through community review before going public.<br>Knowingly false reports will suspend your account.</div>
+    </div>
+  </div>
+
+  <!-- ────── NOTIFICATIONS ────── -->
+  <div class="scr" id="s-notif">
+    <div class="shd">Alerts</div>
+    <div class="notif nw">
+      <div class="nava">🚨</div>
+      <div class="nbody"><div class="ntxt"><strong>Corruption near you</strong> — Traffic bribery reported 1.2 km away at Rajiv Chowk metro exit</div><div class="ntime">Just now · New Delhi</div></div>
+      <div class="ndot"></div>
+    </div>
+    <div class="notif nw">
+      <div class="nava">▲</div>
+      <div class="nbody"><div class="ntxt"><strong>Priya Singh</strong> and 47 others upvoted your RTO bribery report in Bhopal</div><div class="ntime">14 min ago</div></div>
+      <div class="ndot"></div>
+    </div>
+    <div class="notif nw">
+      <div class="nava">🏛️</div>
+      <div class="nbody"><div class="ntxt"><strong>Action taken —</strong> Delhi Traffic Police responded to the CP roundabout report. FIR registered against constable 4782.</div><div class="ntime">1 hr ago · Official response</div></div>
+      <div class="ndot"></div>
+    </div>
+    <div class="notif">
+      <div class="nava">💬</div>
+      <div class="nbody"><div class="ntxt"><strong>Arjun Menon</strong> commented: "Same thing happened to me last week at the same spot. I have video evidence too."</div><div class="ntime">2 hr ago</div></div>
+    </div>
+    <div class="notif">
+      <div class="nava">🔴</div>
+      <div class="nbody"><div class="ntxt"><strong>Meena Iyer</strong> is live from Dharavi — PDS ration shop scam ongoing</div><div class="ntime">3 hr ago</div></div>
+    </div>
+    <div class="notif">
+      <div class="nava">✅</div>
+      <div class="nbody"><div class="ntxt">Your report verified by 3 community moderators and marked <strong>Confirmed</strong></div><div class="ntime">5 hr ago</div></div>
+    </div>
+    <div class="notif">
+      <div class="nava">📢</div>
+      <div class="nbody"><div class="ntxt">Your post auto-shared to <strong>YouTube</strong> — 892 views and counting</div><div class="ntime">Yesterday · 6:24 PM</div></div>
+    </div>
+  </div>
+
+  <!-- ────── PROFILE ────── -->
+  <div class="scr" id="s-profile">
+    <div class="ptop">
+      <div class="pava">👨</div>
+      <div>
+        <div class="pname">Rahul Mehta</div>
+        <div class="psub">New Delhi · Member since Jan 2024</div>
+        <div class="tpill">⭐ Trusted Reporter</div>
+      </div>
+    </div>
+    <div class="pst">
+      <div class="ps"><div class="psn">34</div><div class="psl">Reports</div></div>
+      <div class="ps"><div class="psn">12.4k</div><div class="psl">Upvotes</div></div>
+      <div class="ps"><div class="psn">7</div><div class="psl">FIRs filed</div></div>
+    </div>
+    <div class="mlist">
+      <div class="lbl">Connected platforms</div>
+      <div class="mit"><div class="mico">▶️</div><div class="mt_"><div class="mtt">YouTube</div><div class="mts">@rahulindia · Auto-post on</div></div><div class="marr">›</div></div>
+      <div class="mit"><div class="mico">🔷</div><div class="mt_"><div class="mtt">Facebook</div><div class="mts">Rahul M. · Auto-post off</div></div><div class="marr">›</div></div>
+      <div class="mit"><div class="mico">💬</div><div class="mt_"><div class="mtt">WhatsApp</div><div class="mts">Status auto-share on</div></div><div class="marr">›</div></div>
+      <div class="lbl" style="margin-top:8px;">Settings</div>
+      <div class="mit"><div class="mico">📍</div><div class="mt_"><div class="mtt">Location Alerts</div><div class="mts">Notify for reports within 5 km</div></div><div class="marr">›</div></div>
+      <div class="mit"><div class="mico">🛡️</div><div class="mt_"><div class="mtt">Privacy & Safety</div><div class="mts">Anonymous posting, face blur on video</div></div><div class="marr">›</div></div>
+      <div class="mit"><div class="mico">📋</div><div class="mt_"><div class="mtt">RTI Resources</div><div class="mts">File RTI, templates, status tracker</div></div><div class="marr">›</div></div>
+      <div class="mit" style="border-bottom:none;"><div class="mico">📞</div><div class="mt_"><div class="mtt">Helplines</div><div class="mts">ACB, CBI, Vigilance contacts</div></div><div class="marr">›</div></div>
+    </div>
+  </div>
+
+</div><!-- /content -->
+
+<!-- Fixed layer: FAB -->
+<div class="fl">
+  <button class="fab" id="fab" onclick="go('report')">📢</button>
+</div>
+
+<!-- Bottom Nav -->
+<nav class="bnav">
+  <button class="nbtn on" id="nb-home" onclick="go('home')"><span>🏠</span><span>Home</span></button>
+  <button class="nbtn" id="nb-map" onclick="go('map')"><span>🗺️</span><span>Map</span></button>
+  <button class="nbtn" id="nb-report" onclick="go('report')"><span>📢</span><span>Report</span></button>
+  <button class="nbtn" id="nb-notif" onclick="go('notif')"><span>🔔</span><span>Alerts</span></button>
+  <button class="nbtn" id="nb-profile" onclick="go('profile')"><span>👤</span><span>Profile</span></button>
+</nav>
+
+<!-- Live overlay -->
+<div class="lov" id="liveOv">
+  <div class="lcam">📹
+    <div class="lhud">
+      <div class="lhtop">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <div class="lpill"><span></span>LIVE</div>
+          <div class="lviews">👁 2,847</div>
+        </div>
+        <button class="lcls" onclick="closeLive()">✕</button>
+      </div>
+      <div class="lcoms">
+        <div class="lcom"><strong style="color:#FFC107;">Suresh:</strong> same officer took ₹200 from me yesterday</div>
+        <div class="lcom"><strong style="color:#4A90E2;">Priya:</strong> someone call 100 right now!</div>
+        <div class="lcom"><strong style="color:#22C55E;">Mod:</strong> Evidence saved to server ✓</div>
+      </div>
+    </div>
+  </div>
+  <div class="lpanel">
+    <input class="linput" type="text" value="Traffic cop demanding bribe — ITO Delhi" placeholder="What are you reporting?"/>
+    <div class="lplats">
+      <span class="lplbl">Also on:</span>
+      <div class="ptag pyt on">▶ YouTube</div>
+      <div class="ptag pfb on">🔷 Facebook</div>
+      <div class="ptag ptw">✗ Twitter</div>
+    </div>
+    <div class="lctrl">
+      <button class="lc lce" onclick="closeLive()">✕ End stream</button>
+      <button class="lc lcg" onclick="toast('Now streaming on YouTube & Facebook Live!')">🔴 Go Live</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+const SCREENS=['home','map','report','notif','profile'];
+function go(n){
+  SCREENS.forEach(s=>{
+    document.getElementById('s-'+s).classList.remove('on');
+    const nb=document.getElementById('nb-'+s);
+    if(nb)nb.classList.remove('on');
+  });
+  document.getElementById('s-'+n).classList.add('on');
+  const nb=document.getElementById('nb-'+n);
+  if(nb)nb.classList.add('on');
+  document.getElementById('fab').style.display=n==='report'?'none':'grid';
+  document.getElementById('appHdr').style.display=n==='report'?'none':'flex';
+  document.querySelector('.content').scrollTop=0;
+}
+function openLive(){document.getElementById('liveOv').classList.add('show');}
+function closeLive(){document.getElementById('liveOv').classList.remove('show');}
+function pickCat(el){
+  document.querySelectorAll('.cat').forEach(c=>c.classList.remove('sel'));
+  el.classList.add('sel');
+}
+function setChip(el){
+  document.querySelectorAll('.chip').forEach(c=>c.classList.remove('on'));
+  el.classList.add('on');
+}
+function toast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.style.display='block';
+  setTimeout(()=>{t.style.display='none';go('home');},3000);
+}
+document.querySelectorAll('.ptag').forEach(p=>p.addEventListener('click',()=>p.classList.toggle('on')));
+document.querySelectorAll('.act').forEach(b=>b.addEventListener('click',e=>e.stopPropagation()));
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+[Unit]
+Description=JanNetra server
+After=network.target
+
+[Service]
+User=jannetra
+WorkingDirectory=/opt/jannetra/server
+ExecStart=/usr/bin/node --env-file=.env server.js
+Restart=always
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/jannetra/server
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

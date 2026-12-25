@@ -1,0 +1,36 @@
+# Changelog
+
+## 0.3.0: defect fixes
+
+### Serious
+- App: tapping a report could close it again at once.
+- Server: rate limits were never applied, so anyone could create unlimited accounts and posts.
+- Server: `npm start` did nothing on Windows.
+- App: a server error during sign-in, or a wrong server address, could crash the app.
+- Server: a banned person was given a fresh account automatically.
+- Server: three brand new accounts could hide any report.
+- Server: the sign-in token library had critical security advisories. Upgraded (@fastify/jwt 10).
+
+### Privacy and data
+- "Delete my reports" now deletes the photos too. Taken-down photos and comments are no longer served.
+- "Delete account" no longer wipes the phone when the server did not confirm the delete.
+- A dropped connection during token refresh no longer loses the account.
+- Sent photos are removed from the phone's cache.
+- Production refuses weak secrets.
+
+### Everyday use
+- Switching tabs or using Hide keeps what you typed and where you scrolled.
+- Your own report no longer offers "I saw this too".
+- Comments no longer disappear after a refresh.
+- "Hide when I leave" no longer triggers for the photo picker, voice input or rotation.
+- A saved draft can no longer be replaced by an empty one.
+- Status bar icons stay readable when the app theme differs from the phone.
+- Fixed wrong labels ("Got it" on filters, "Sending" while preparing a photo).
+- Removed two alert switches that did nothing, and the text that promised alerts before push exists.
+- Feed pages can no longer skip reports.
+
+### Added
+- Moderation web page at /admin.
+- Gradle wrapper and a GitHub Actions workflow that builds the APK.
+- Caddy, systemd and backup files.
+- START_HERE.md.

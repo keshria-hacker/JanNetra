@@ -1,0 +1,108 @@
+import { build } from './server.js';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jn-'));
+const app = await build({ DB_FILE: `${dir}/t.db`, UPLOAD_DIR: `${dir}/up`, JWT_SECRET: 'x', ADMIN_KEY: 'adm', FLAG_THRESHOLD: '3', FLAG_MIN_AGE_HOURS: '0', REPORTS_PER_HOUR: '5', SIGNUPS_PER_HOUR: '100' });
+await app.listen({ port: 0 });
+const base = `http://127.0.0.1:${app.server.address().port}`;
+const j = async (m, p, b, t, extra = {}) => {
+  const r = await fetch(base + p, { method: m, headers: { 'content-type': 'application/json', ...(t ? { authorization: `Bearer ${t}` } : {}), ...extra }, body: b ? JSON.stringify(b) : undefined });
+  return { s: r.status, d: r.status === 204 ? null : await r.json().catch(() => null) };
+};
+const ok = (n) => console.log('ok  ', n);
+
+const a = (await j('POST', '/v1/auth/anonymous')).d, b = (await j('POST', '/v1/auth/anonymous')).d;
+assert.ok(a.accessToken && a.alias && a.userId !== b.userId); ok('anonymous accounts');
+
+const refresh = (t) => j('POST', '/v1/auth/refresh', { refreshToken: t });
+const r0 = a.refreshToken, r1 = (await refresh(r0)).d.refreshToken;
+const retry = await refresh(r0); assert.equal(retry.s, 200); ok('lost refresh response can be retried');
+assert.equal((await refresh(r1)).s, 401);
+const r3 = await refresh(retry.d.refreshToken); assert.equal(r3.s, 200);
+assert.equal((await refresh(r0)).s, 401); a.accessToken = r3.d.accessToken; ok('old refresh tokens die');
+
+assert.equal((await j('GET', '/v1/reports')).s, 401); ok('auth required');
+assert.equal((await j('POST', '/v1/reports', { city: 'Delhi', category: 'Police', whenText: 'Today', body: 'short' }, a.accessToken)).s, 400); ok('validation');
+
+const body = 'Traffic constable asked for 500 rupees at the roundabout. Badge 4782.';
+const c = await j('POST', '/v1/reports', { city: 'Delhi', category: 'Police', whenText: 'Today', body, office: 'CP post', amount: '500' }, a.accessToken);
+assert.equal(c.s, 201); assert.equal(c.d.mine, true); assert.equal(c.d.title, 'Traffic constable asked for 500 rupees at the roundabout'); ok('create report');
+
+const list = (await j('GET', '/v1/reports?city=Delhi', null, b.accessToken)).d;
+assert.equal(list.items.length, 1); assert.equal(list.items[0].mine, false); ok('feed + filter');
+assert.equal((await j('GET', '/v1/reports?q=constable', null, b.accessToken)).d.items.length, 1); ok('search');
+
+const id = c.d.id;
+assert.equal((await j('POST', `/v1/reports/${id}/confirm`, null, a.accessToken)).s, 403); ok('cannot confirm own');
+await j('POST', `/v1/reports/${id}/confirm`, null, b.accessToken);
+const again = await j('POST', `/v1/reports/${id}/confirm`, null, b.accessToken);
+assert.equal(again.d.confirmations, 1); ok('confirm is once per person');
+
+assert.equal((await j('POST', `/v1/reports/${id}/comments`, { text: 'Same here' }, b.accessToken)).s, 201);
+assert.equal((await j('GET', `/v1/reports/${id}/comments`, null, a.accessToken)).d.length, 1); ok('comments');
+const al = (await j('GET', '/v1/alerts', null, a.accessToken)).d.map((x) => x.text);
+assert.ok(al.some((t) => t.includes('commented'))); ok('author gets alert');
+
+assert.equal((await j('POST', `/admin/reports/${id}`, { status: 2 }, null, { 'x-admin-key': 'nope' })).s, 403);
+await j('POST', `/admin/reports/${id}`, { status: 2, officialResponse: 'Notice served.' }, null, { 'x-admin-key': 'adm' });
+const one = (await j('GET', `/v1/reports/${id}`, null, a.accessToken)).d;
+assert.equal(one.status, 2); assert.equal(one.officialResponse, 'Notice served.'); ok('admin status + response');
+
+const fd = new FormData(); fd.append('file', new Blob([Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3])], { type: 'image/jpeg' }), 'a.jpg');
+const up = await fetch(base + '/v1/media', { method: 'POST', headers: { authorization: `Bearer ${a.accessToken}` }, body: fd });
+const m = await up.json(); assert.equal(up.status, 201); assert.equal(m.sha256.length, 64);
+const c2 = await j('POST', '/v1/reports', { city: 'Mumbai', category: 'Traffic', whenText: 'Just now', body: 'Toll booth takes double and gives no receipt at all.', mediaId: m.mediaId, evidenceHash: m.sha256 }, a.accessToken);
+assert.ok(c2.d.photoUrl); assert.equal((await fetch(base + c2.d.photoUrl)).status, 200); ok('media upload + fetch');
+const bad = new FormData(); bad.append('file', new Blob(['hello'], { type: 'text/plain' }), 'a.txt');
+assert.equal((await fetch(base + '/v1/media', { method: 'POST', headers: { authorization: `Bearer ${a.accessToken}` }, body: bad })).status, 415); ok('rejects non-images');
+
+const users = [a]; for (let i = 0; i < 3; i++) users.push((await j('POST', '/v1/auth/anonymous')).d);
+for (const u of users.slice(1)) await j('POST', `/v1/reports/${c2.d.id}/flag`, null, u.accessToken);
+assert.equal((await j('GET', `/v1/reports/${c2.d.id}`, null, b.accessToken)).s, 404); ok('3 flags hide a report');
+assert.ok((await j('GET', '/admin/queue', null, null, { 'x-admin-key': 'adm' })).d.some((r) => r.id === c2.d.id)); ok('moderation queue');
+
+const st = (await j('GET', '/v1/stats', null, b.accessToken)).d; assert.equal(st.total, 1); ok('stats');
+assert.equal((await j('DELETE', '/v1/me/reports', null, b.accessToken)).s, 204); ok('delete my reports');
+assert.equal((await j('DELETE', '/v1/me', null, a.accessToken)).s, 204);
+assert.equal((await j('GET', '/v1/reports', null, a.accessToken)).s, 401);
+assert.equal((await j('GET', '/v1/reports', null, b.accessToken)).d.items.length, 0); ok('delete account removes everything');
+const user = async () => (await j('POST', '/v1/auth/anonymous')).d;
+const post = (u, extra = {}) => j('POST', '/v1/reports', { city: 'Delhi', category: 'Police', whenText: 'Today', body: 'A long enough report body for this test case.', ...extra }, u.accessToken);
+const p1 = await user(), p2 = await user();
+for (let i = 0; i < 5; i++) assert.equal((await post(p1)).s, 201);
+assert.equal((await post(p1)).s, 429); assert.equal((await post(p2)).s, 201); ok('limits are per person, not per network');
+
+const first = (await j('GET', '/v1/reports?limit=4', null, p2.accessToken)).d;
+const rest = (await j('GET', `/v1/reports?limit=20&before=${first.nextCursor}`, null, p2.accessToken)).d;
+assert.equal(new Set([...first.items, ...rest.items].map((x) => x.id)).size, 6); ok('pages skip nothing');
+assert.equal((await j('GET', '/v1/reports?city=Delhi&city=Mumbai', null, p2.accessToken)).s, 200); ok('odd query strings are safe');
+
+const upload = async (u) => { const f = new FormData(); f.append('file', new Blob([Buffer.from([0xff, 0xd8, 0xff, 9])], { type: 'image/jpeg' }), 'x.jpg');
+  return (await fetch(base + '/v1/media', { method: 'POST', headers: { authorization: `Bearer ${u.accessToken}` }, body: f })).json(); };
+const p3 = await user(), ph = await upload(p3), withPhoto = (await post(p3, { mediaId: ph.mediaId })).d;
+await j('POST', `/admin/reports/${withPhoto.id}`, { hidden: 1 }, null, { 'x-admin-key': 'adm' });
+assert.equal((await fetch(base + withPhoto.photoUrl)).status, 404);
+assert.equal((await fetch(base + withPhoto.photoUrl, { headers: { 'x-admin-key': 'adm' } })).status, 200);
+assert.equal((await j('GET', `/v1/reports/${withPhoto.id}/comments`, null, p2.accessToken)).s, 404); ok('taken-down content is not served');
+
+await j('POST', `/admin/reports/${withPhoto.id}`, { hidden: 0 }, null, { 'x-admin-key': 'adm' });
+for (let i = 0; i < 4; i++) await j('POST', `/v1/reports/${withPhoto.id}/flag`, null, (await user()).accessToken);
+assert.equal((await j('GET', `/v1/reports/${withPhoto.id}`, null, p2.accessToken)).s, 200); ok('reviewed reports are not auto-hidden');
+
+await j('DELETE', '/v1/me/reports', null, p3.accessToken);
+assert.equal((await fetch(base + withPhoto.photoUrl)).status, 404); ok('deleting reports deletes photos');
+
+await j('POST', `/admin/users/${p2.userId}/ban`, null, null, { 'x-admin-key': 'adm' });
+assert.equal((await j('GET', '/v1/reports', null, p2.accessToken)).s, 403);
+assert.equal((await refresh(p2.refreshToken)).s, 403); ok('banned users get 403, not a fresh account');
+const page = await fetch(base + '/admin'); assert.equal(page.status, 200); assert.match(await page.text(), /Moderation/); ok('moderator page loads');
+await assert.rejects(build({ NODE_ENV: 'production', JWT_SECRET: 'x' })); ok('weak secrets refused in production');
+const q = await build({ DB_FILE: `${dir}/r.db`, UPLOAD_DIR: `${dir}/up2`, SIGNUPS_PER_HOUR: '3' });
+const codes = [];
+for (let i = 0; i < 4; i++) codes.push((await q.inject({ method: 'POST', url: '/v1/auth/anonymous', headers: { authorization: `Bearer fake${i}` } })).statusCode);
+assert.deepEqual(codes, [201, 201, 201, 429]); ok('sign-up limit cannot be dodged with fake headers');
+await q.close();
+await app.close(); console.log('\nall server tests passed');

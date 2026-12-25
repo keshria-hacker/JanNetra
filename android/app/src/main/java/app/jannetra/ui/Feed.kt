@@ -1,0 +1,400 @@
+package app.jannetra.ui
+
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.jannetra.R
+import app.jannetra.data.*
+import coil3.compose.AsyncImage
+import kotlinx.coroutines.flow.update
+
+// ---------- small shared pieces ----------
+
+@Composable
+fun Status.label(): String = stringResource(
+    when (this) {
+        Status.InReview -> R.string.st_review
+        Status.Verified -> R.string.st_verified
+        Status.SentToAuthority -> R.string.st_sent
+        Status.ActionTaken -> R.string.st_action
+    }
+)
+
+@Composable
+fun StatusMark(s: Status) {
+    val c = if (s == Status.InReview) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
+    Box(Modifier.size(8.dp).background(c, if (s == Status.ActionTaken) RoundedCornerShape(50) else RoundedCornerShape(2.dp)))
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ChipGroup(options: List<String>, selected: String, onSelect: (String) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+        options.forEach { o -> FilterChip(selected = o == selected, onClick = { onSelect(o) }, label = { Text(o) }) }
+    }
+}
+
+@Composable
+fun SectionLabel(text: String) {
+    Text(
+        text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = Space.xl, bottom = Space.s),
+    )
+}
+
+@Composable
+fun Photo(r: Report, height: Dp) {
+    Box(
+        Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
+        contentAlignment = Alignment.BottomStart,
+    ) {
+        if (r.photoUrl != null) {
+            AsyncImage(model = r.photoUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        } else {
+            Text(
+                stringResource(R.string.photo_note), style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(Space.s),
+            )
+        }
+    }
+}
+
+// ---------- feed ----------
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun FeedScreen(vm: AppViewModel, onOpen: (Long) -> Unit) {
+    val items by vm.feed.collectAsStateWithLifecycle()
+    val f by vm.filter.collectAsStateWithLifecycle()
+    val loading by vm.loading.collectAsStateWithLifecycle()
+    val offline by vm.offline.collectAsStateWithLifecycle()
+    val listState = rememberLazyListState()
+    var showFilters by rememberSaveable { mutableStateOf(false) }
+    val cityChips = remember { listOf("All", "Following") + Cities }
+    val activeFilters = (if (f.top) 1 else 0) + (if (f.type != null) 1 else 0)
+
+    // Load the next page a little before the end of the list.
+    val size by rememberUpdatedState(items.size)
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
+            .collect { last -> if (size > 0 && last >= size - 2) vm.loadMore() }
+    }
+
+    PullToRefreshBox(isRefreshing = loading, onRefresh = { vm.refresh() }, modifier = Modifier.fillMaxSize()) {
+        LazyColumn(state = listState, contentPadding = PaddingValues(bottom = Space.xl)) {
+            item(key = "search", contentType = "search") {
+                Row(Modifier.padding(start = Space.l, end = Space.xs, top = Space.xs), verticalAlignment = Alignment.CenterVertically) {
+                    TextField(
+                        value = f.query,
+                        onValueChange = { q -> vm.filter.update { it.copy(query = q) } },
+                        placeholder = { Text(stringResource(R.string.search_hint)) },
+                        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent,
+                        ),
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { showFilters = true }) {
+                        Text(if (activeFilters == 0) stringResource(R.string.filters) else stringResource(R.string.filters_n, activeFilters))
+                    }
+                }
+            }
+            item(key = "cities", contentType = "chips") {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = Space.l, vertical = Space.s),
+                    horizontalArrangement = Arrangement.spacedBy(Space.s),
+                ) {
+                    items(cityChips, key = { it }) { c ->
+                        FilterChip(
+                            selected = f.city == c,
+                            onClick = { vm.filter.update { it.copy(city = c) } },
+                            label = {
+                                Text(
+                                    when (c) {
+                                        "All" -> stringResource(R.string.filter_all)
+                                        "Following" -> stringResource(R.string.filter_following)
+                                        else -> c
+                                    }
+                                )
+                            },
+                        )
+                    }
+                }
+            }
+            if (offline) {
+                item(key = "offline", contentType = "banner") {
+                    Text(
+                        stringResource(R.string.offline_banner), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer).padding(Space.m),
+                    )
+                }
+            }
+            if (items.isEmpty() && !loading) {
+                item(key = "empty", contentType = "empty") {
+                    Text(
+                        stringResource(R.string.empty_feed), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth().padding(Space.xl * 2),
+                    )
+                }
+            }
+            items(items, key = { it.id }, contentType = { "report" }) { r ->
+                ReportRow(
+                    r = r,
+                    onOpen = { onOpen(r.id) },
+                    onConfirm = { vm.confirm(r.id) },
+                    modifier = Modifier.animateItem(),
+                )
+            }
+        }
+    }
+    if (showFilters) FilterSheet(f, onChange = { g -> vm.filter.update { g(it) } }) { showFilters = false }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FilterSheet(f: FeedFilter, onChange: ((FeedFilter) -> FeedFilter) -> Unit, onClose: () -> Unit) {
+    val all = stringResource(R.string.type_all)
+    ModalBottomSheet(onDismissRequest = onClose) {
+        Column(Modifier.padding(horizontal = Space.l).padding(bottom = Space.xl).navigationBarsPadding()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.filters), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                TextButton(onClick = { onChange { it.copy(top = false, type = null) } }) { Text(stringResource(R.string.clear)) }
+            }
+            Spacer(Modifier.height(Space.s))
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                FilterChip(selected = !f.top, onClick = { onChange { it.copy(top = false) } }, label = { Text(stringResource(R.string.sort_latest)) })
+                FilterChip(selected = f.top, onClick = { onChange { it.copy(top = true) } }, label = { Text(stringResource(R.string.sort_top)) })
+            }
+            Spacer(Modifier.height(Space.l))
+            ChipGroup(listOf(all) + Categories, f.type ?: all) { c -> onChange { it.copy(type = if (c == all) null else c) } }
+            Spacer(Modifier.height(Space.l))
+            Button(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.done)) }
+        }
+    }
+}
+
+@Composable
+fun ReportRow(r: Report, onOpen: () -> Unit, onConfirm: () -> Unit, modifier: Modifier = Modifier) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(horizontal = Space.l, vertical = 14.dp)) {
+            Text(
+                "${r.city} · ${r.category} · ${r.whenText}",
+                style = MaterialTheme.typography.labelMedium, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(r.title, style = MaterialTheme.typography.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(Space.xs))
+            Text(r.body, style = MaterialTheme.typography.bodyMedium, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (r.hasPhoto) {
+                Spacer(Modifier.height(10.dp))
+                Photo(r, 168.dp)
+            }
+            Spacer(Modifier.height(Space.m))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                StatusMark(r.status)
+                Spacer(Modifier.width(6.dp))
+                Text(r.status.label(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.width(Space.m))
+                Text(stringResource(R.string.n_comments, r.commentCount), style = MaterialTheme.typography.labelMedium, color = muted)
+                Spacer(Modifier.weight(1f))
+                val pad = PaddingValues(horizontal = Space.m, vertical = 6.dp)
+                if (r.mine) {
+                    Text(stringResource(R.string.your_report, r.confirmations), style = MaterialTheme.typography.labelMedium, color = muted)
+                } else if (r.confirmedByMe) {
+                    FilledTonalButton(onClick = {}, contentPadding = pad) { Text(stringResource(R.string.you_confirmed, r.confirmations)) }
+                } else {
+                    OutlinedButton(onClick = onConfirm, contentPadding = pad) { Text(stringResource(R.string.see_too, r.confirmations)) }
+                }
+            }
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    }
+}
+
+// ---------- helpers ----------
+
+fun copyText(ctx: Context, text: String) {
+    val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    cm.setPrimaryClip(ClipData.newPlainText("JanNetra", text))
+}
+
+fun shareText(ctx: Context, text: String) {
+    val i = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, text) }
+    ctx.startActivity(Intent.createChooser(i, null))
+}
+
+fun openUrl(ctx: Context, url: String) {
+    try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (_: ActivityNotFoundException) {}
+}
+
+fun rtiText(r: Report) = """
+To,
+The Public Information Officer,
+${r.category} department, ${r.city}
+
+Subject: Information under Section 6(1) of the Right to Information Act, 2005
+
+I request the following information:
+1. Action taken, if any, on complaints about: ${r.title}.
+2. Names and designations of officials on duty at the place and time mentioned.
+3. The fee schedule and receipt rules for this service.
+
+Date: ____    Place: ${r.city}
+Applicant: ____
+""".trimIndent()
+
+// ---------- detail sheet ----------
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun DetailSheet(id: Long, vm: AppViewModel, p: UserPrefs, say: (String) -> Unit, onClose: () -> Unit) {
+    // Read the StateFlow directly: it has a value on the very first frame.
+    val all by vm.reports.collectAsStateWithLifecycle()
+    val flagged by vm.flagged.collectAsStateWithLifecycle()
+    LaunchedEffect(id) { vm.loadComments(id) }
+    val report = all.firstOrNull { it.id == id }
+    if (report == null) { // it was deleted or hidden
+        LaunchedEffect(Unit) { onClose() }
+        return
+    }
+    val ctx = LocalContext.current
+    val key = id.toString()
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    var draft by rememberSaveable(id) { mutableStateOf("") }
+    val shareLine = "${report.title} (JanNetra)"
+    val rtiMsg = stringResource(R.string.rti_copied)
+
+    ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        LazyColumn(Modifier.imePadding(), contentPadding = PaddingValues(start = Space.l, end = Space.l, bottom = Space.xl)) {
+            item {
+                Text("${report.alias} · ${report.city} · ${report.category} · ${report.whenText}", style = MaterialTheme.typography.labelMedium, color = muted)
+                Spacer(Modifier.height(Space.s))
+                Text(report.title, style = MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.height(Space.s))
+                Text(report.body, style = MaterialTheme.typography.bodyLarge)
+                if (report.hasPhoto) { Spacer(Modifier.height(Space.m)); Photo(report, 220.dp) }
+                report.amount?.let { Text(stringResource(R.string.amount_asked, it), color = muted, modifier = Modifier.padding(top = Space.s)) }
+                report.office?.let { Text(stringResource(R.string.office_is, it), color = muted) }
+                report.evidenceHash?.let {
+                    Text(
+                        stringResource(R.string.evidence_hash) + ": " + it.take(16) + "…",
+                        style = MaterialTheme.typography.labelSmall, color = muted, modifier = Modifier.padding(top = Space.s),
+                    )
+                }
+                Spacer(Modifier.height(Space.l))
+                Status.entries.forEach { s ->
+                    val done = s.ordinal <= report.status.ordinal
+                    Row(Modifier.padding(vertical = Space.xs), verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier.size(10.dp).clip(RoundedCornerShape(50))
+                                .background(if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(s.label(), color = if (done) MaterialTheme.colorScheme.onSurface else muted)
+                    }
+                }
+                report.officialResponse?.let {
+                    Column(
+                        Modifier.padding(top = Space.m).fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                            .background(MaterialTheme.colorScheme.primaryContainer).padding(Space.m)
+                    ) {
+                        Text(stringResource(R.string.official_response), style = MaterialTheme.typography.labelMedium, color = muted)
+                        Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    }
+                }
+                Spacer(Modifier.height(Space.l))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+                    FilterChip(
+                        selected = key in p.saved,
+                        onClick = { vm.toggle(Keys.saved, key) },
+                        label = { Text(stringResource(if (key in p.saved) R.string.saved else R.string.save)) },
+                    )
+                    AssistChip(onClick = { shareText(ctx, shareLine) }, label = { Text(stringResource(R.string.share)) })
+                    AssistChip(
+                        onClick = { openUrl(ctx, "https://wa.me/?text=" + Uri.encode(shareLine)) },
+                        label = { Text(stringResource(R.string.whatsapp)) },
+                    )
+                    FilterChip(
+                        selected = report.city in p.follow,
+                        onClick = { vm.toggle(Keys.follow, report.city) },
+                        label = {
+                            Text(stringResource(if (report.city in p.follow) R.string.following_city else R.string.follow_city, report.city))
+                        },
+                    )
+                    AssistChip(onClick = { copyText(ctx, rtiText(report)); say(rtiMsg) }, label = { Text(stringResource(R.string.draft_rti)) })
+                    AssistChip(
+                        onClick = { vm.flag(id) },
+                        enabled = id !in flagged,
+                        label = { Text(stringResource(if (id in flagged) R.string.flagged else R.string.flag)) },
+                    )
+                }
+                Spacer(Modifier.height(Space.xl))
+                Text(stringResource(R.string.comments), style = MaterialTheme.typography.titleSmall)
+                if (report.comments.isEmpty()) {
+                    Text(stringResource(R.string.no_comments), color = muted, modifier = Modifier.padding(vertical = Space.s))
+                }
+            }
+            items(report.comments) { c ->
+                HorizontalDivider(Modifier.padding(top = 10.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                Text(c.alias, style = MaterialTheme.typography.labelMedium, color = muted, modifier = Modifier.padding(top = Space.s))
+                Text(c.text, modifier = Modifier.padding(bottom = 2.dp))
+            }
+            item {
+                Spacer(Modifier.height(Space.m))
+                if (!report.commentsOpen) {
+                    Text(stringResource(R.string.comments_off), color = muted)
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = draft,
+                            onValueChange = { if (it.length <= 300) draft = it },
+                            placeholder = { Text(stringResource(R.string.comment_as, p.alias)) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(
+                            onClick = { vm.comment(id, draft.trim()); draft = "" },
+                            enabled = draft.isNotBlank(),
+                        ) { Text(stringResource(R.string.post)) }
+                    }
+                }
+            }
+        }
+    }
+}

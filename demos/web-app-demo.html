@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>JanNetra</title>
+<meta name="claude:search" content="A mobile-first anonymous app for reporting bribery and corruption in India. People post a report with a random alias, add photo evidence, confirm what others saw, and follow each report from review to action taken. Includes quick hide, voice input, official responses, onboarding, live reporting, a hotspot explorer, search, comments, saving, following cities, flagging, RTI drafts, alerts and settings. Works in English and Hindi, styled like a Telegram Mini App.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F4F5F6;--sf:#FFFFFF;--ink:#14181C;--mut:#5B6670;--ln:#E0E4E7;
+  --ac:#0F766E;--acink:#FFFFFF;--warn:#B4391C;--soft:#E8F1F0;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0F1214;--sf:#171B1F;--ink:#E7EBEE;--mut:#8D99A3;--ln:#262C32;--ac:#2DB3A6;--acink:#06201D;--warn:#F07A5C;--soft:#13292A;}}
+:root[data-theme="dark"]{--bg:#0F1214;--sf:#171B1F;--ink:#E7EBEE;--mut:#8D99A3;--ln:#262C32;--ac:#2DB3A6;--acink:#06201D;--warn:#F07A5C;--soft:#13292A;}
+html{scroll-padding-top:env(safe-area-inset-top,0px);}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+body{font-family:'Noto Sans','Noto Sans Devanagari',system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:var(--fs,15px);line-height:1.45;max-width:520px;margin:0 auto;padding-bottom:84px;min-height:100vh;}
+button,input,select,textarea{font:inherit;color:inherit;}
+button{cursor:pointer;background:none;border:0;}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px;}
+header{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 8px;position:sticky;top:0;z-index:6;background:var(--bg);}
+.brand{font-weight:700;font-size:20px;letter-spacing:-.3px;}
+.hr{display:flex;gap:8px;align-items:center;}
+.lang{font-size:13px;font-weight:600;color:var(--mut);padding:6px 10px;border:1px solid var(--ln);border-radius:8px;}
+.who{font-size:13px;color:var(--mut);}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 16px 12px;scrollbar-width:none;}
+.chips::-webkit-scrollbar{display:none;}
+.chip{flex:none;padding:6px 12px;border-radius:8px;font-size:13px;color:var(--mut);border:1px solid var(--ln);}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink);}
+.view{display:none;}.view.on{display:block;}
+/* feed */
+.item{padding:16px;border-top:1px solid var(--ln);background:var(--sf);}
+.item:last-child{border-bottom:1px solid var(--ln);}
+.meta{display:flex;gap:10px;font-size:12.5px;color:var(--mut);margin-bottom:6px;flex-wrap:wrap;}
+.meta b{color:var(--ink);font-weight:600;}
+.item h3{font-size:16px;line-height:1.3;font-weight:600;margin-bottom:5px;}
+.item p{color:var(--mut);font-size:14px;}
+.proof{margin-top:10px;height:120px;border-radius:6px;background:repeating-linear-gradient(135deg,var(--soft) 0 10px,var(--bg) 10px 20px);display:flex;align-items:flex-end;padding:8px;font-size:12px;color:var(--mut);}
+.row{display:flex;align-items:center;justify-content:space-between;margin-top:12px;gap:10px;}
+.st{font-size:12.5px;font-weight:600;display:flex;align-items:center;gap:6px;}
+.st i{width:8px;height:8px;border-radius:2px;background:var(--mut);display:block;}
+.st.s1 i,.st.s2 i{background:var(--ac)}.st.s3{color:var(--ac)}.st.s3 i{background:var(--ac);border-radius:50%}
+.see{font-size:13px;font-weight:600;color:var(--ac);padding:7px 12px;border:1px solid var(--ac);border-radius:8px;}
+.see.did{background:var(--ac);color:var(--acink);}
+.empty{padding:40px 16px;color:var(--mut);text-align:center;}
+/* form */
+.form{padding:8px 16px 16px;}
+.form h2,.sec h2{font-size:13px;font-weight:600;color:var(--mut);margin:20px 0 8px;}
+.types{display:flex;flex-wrap:wrap;gap:8px;}
+.types button{padding:9px 13px;border:1px solid var(--ln);border-radius:8px;background:var(--sf);font-size:14px;}
+.types button.on{border-color:var(--ac);background:var(--soft);font-weight:600;}
+.fld{width:100%;padding:12px;border:1px solid var(--ln);border-radius:8px;background:var(--sf);}
+textarea.fld{min-height:110px;resize:vertical;}
+.fld:focus{border-color:var(--ac);outline:none;}
+.add{width:100%;padding:14px;border:1px dashed var(--mut);border-radius:8px;color:var(--mut);}
+.file{padding:12px;border:1px solid var(--ln);background:var(--sf);border-radius:8px;font-size:14px;}
+.file small{display:block;color:var(--ac);margin-top:4px;font-size:12.5px;}
+.as{display:flex;justify-content:space-between;align-items:center;padding:12px;background:var(--soft);border-radius:8px;font-size:14px;}
+.as button{color:var(--ac);font-weight:600;font-size:13px;}
+.go{width:100%;margin-top:18px;padding:14px;border-radius:10px;background:var(--ac);color:var(--acink);font-weight:700;font-size:15px;}
+.err{color:var(--warn);font-size:13px;margin-top:6px;min-height:18px;}
+/* mine */
+.sec{padding:8px 16px;}
+.alias{font-size:26px;font-weight:700;letter-spacing:-.4px;margin-top:6px;}
+.sub{color:var(--mut);font-size:13.5px;margin-top:4px;}
+.link{color:var(--ac);font-weight:600;font-size:14px;margin-top:10px;}
+.trk{margin:6px 0 0;list-style:none;}
+.trk li{position:relative;padding:0 0 16px 26px;font-size:14px;color:var(--mut);}
+.trk li::before{content:'';position:absolute;left:3px;top:5px;width:11px;height:11px;border-radius:50%;border:2px solid var(--ln);background:var(--bg);}
+.trk li::after{content:'';position:absolute;left:8px;top:18px;bottom:-2px;width:2px;background:var(--ln);}
+.trk li:last-child::after{display:none;}
+.trk li.d{color:var(--ink);}.trk li.d::before{background:var(--ac);border-color:var(--ac);}.trk li.d::after{background:var(--ac);}
+.mrep{padding:14px 0;border-top:1px solid var(--ln);}
+.mrep h3{font-size:15px;font-weight:600;margin-bottom:10px;}
+.keep{display:grid;grid-template-columns:1fr 1fr;gap:16px;font-size:13.5px;margin-top:4px;}
+.keep h4{font-size:13px;margin-bottom:6px;}
+.keep ul{list-style:none;color:var(--mut);}.keep li{padding:3px 0;}
+.danger{margin-top:22px;color:var(--warn);font-weight:600;font-size:14px;}
+/* tabs */
+nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(520px,100%);display:flex;background:var(--sf);border-top:1px solid var(--ln);padding:6px 0 calc(6px + env(safe-area-inset-bottom,0px));z-index:5;}
+nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11.5px;color:var(--mut);padding:6px 0;}
+nav button.on{color:var(--ac);font-weight:600;}
+nav svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+.tools{display:flex;gap:8px;padding:2px 16px 10px;}
+.srch{flex:1;padding:10px 12px;border:1px solid var(--ln);border-radius:8px;background:var(--sf);font-size:14px;}
+.srch:focus{border-color:var(--ac);outline:none;}
+.sort{padding:0 12px;border:1px solid var(--ln);border-radius:8px;font-size:13px;color:var(--mut);background:var(--sf);}
+.cm{font-size:12.5px;color:var(--mut);}
+.grp{display:flex;align-items:center;gap:12px;}
+.item{cursor:pointer;}
+.dot{position:relative;}.dot.on2::after{content:'';position:absolute;top:4px;left:calc(50% + 6px);width:8px;height:8px;border-radius:50%;background:var(--warn);}
+.shade{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:none;}
+.shade.on{display:block;}
+.sheet{position:fixed;left:50%;bottom:0;transform:translate(-50%,100%);width:min(520px,100%);max-height:88vh;overflow-y:auto;background:var(--sf);border-radius:14px 14px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));z-index:21;transition:transform .22s;}
+.sheet.on{transform:translate(-50%,0);}
+.sheet h3{font-size:18px;line-height:1.3;margin:6px 0;}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0;}
+.acts button{padding:8px 12px;border:1px solid var(--ln);border-radius:8px;font-size:13.5px;}
+.acts button.on{border-color:var(--ac);color:var(--ac);font-weight:600;}
+.cmt{padding:10px 0;border-top:1px solid var(--ln);font-size:14px;}
+.cmt b{font-size:12.5px;display:block;color:var(--mut);font-weight:600;}
+.cin{display:flex;gap:8px;margin-top:10px;}
+.cin .fld{flex:1;width:auto;}
+.cin button{color:var(--ac);font-weight:700;padding:0 8px;}
+.set{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-top:1px solid var(--ln);font-size:14.5px;gap:10px;}
+.seg{display:flex;border:1px solid var(--ln);border-radius:8px;overflow:hidden;}
+.seg button{padding:6px 11px;font-size:13px;color:var(--mut);}
+.seg button.on{background:var(--ac);color:var(--acink);font-weight:600;}
+.sw{width:44px;height:26px;border-radius:13px;background:var(--ln);position:relative;flex:none;}
+.sw::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .15s;}
+.sw.on{background:var(--ac);}.sw.on::after{transform:translateX(18px);}
+.al{padding:14px 16px;border-top:1px solid var(--ln);background:var(--sf);font-size:14px;}
+.al small{display:block;color:var(--mut);font-size:12.5px;margin-top:2px;}
+.help a{color:var(--ac);font-weight:600;}
+.livebar{display:flex;gap:10px;padding:2px 16px 12px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
+.livebar::-webkit-scrollbar{display:none;}
+.lv{flex:none;width:150px;scroll-snap-align:start;text-align:left;border:1px solid var(--ln);border-radius:10px;background:var(--sf);overflow:hidden;display:block;padding:0;}
+.lv .th{display:block;height:78px;background:repeating-linear-gradient(135deg,var(--soft) 0 10px,var(--bg) 10px 20px);position:relative;}
+.lv .th b{position:absolute;top:6px;left:6px;background:var(--warn);color:#fff;font-size:11px;padding:2px 6px;border-radius:4px;}
+.lv .th em{position:absolute;bottom:6px;right:6px;font-style:normal;font-size:11px;color:var(--ink);background:var(--bg);padding:1px 6px;border-radius:4px;}
+.lv .tx{display:block;padding:8px 10px;font-size:13px;line-height:1.3;color:var(--ink);}
+.lv .tx small{display:block;color:var(--mut);font-size:12px;margin-top:2px;}
+.lv.go{border:1.5px dashed var(--warn);background:none;color:var(--warn);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-weight:600;font-size:14px;}
+.lv.go small{font-weight:400;color:var(--mut);font-size:12px;}
+.note{display:flex;justify-content:space-between;gap:10px;align-items:center;background:var(--soft);padding:10px 12px;border-radius:8px;font-size:13px;margin-top:12px;}
+.note button{color:var(--ac);font-weight:700;flex:none;}
+.dup{margin:-6px 0 12px;padding:10px 12px;border-left:3px solid var(--warn);background:var(--sf);font-size:13px;}
+.dup button{color:var(--ac);font-weight:700;display:block;margin-top:4px;}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px;}
+.stats div{padding:12px 8px;background:var(--sf);border:1px solid var(--ln);border-radius:8px;text-align:center;font-size:12px;color:var(--mut);}
+.stats b{display:block;font-size:20px;color:var(--ink);}
+.full{position:fixed;inset:0;background:var(--bg);z-index:30;display:none;overflow-y:auto;padding:calc(24px + env(safe-area-inset-top,0px)) 20px 24px;max-width:520px;margin:0 auto;}
+.full.on{display:block;}
+.full h1{font-size:26px;line-height:1.2;letter-spacing:-.4px;margin:18px 0 8px;}
+.opt{display:block;width:100%;text-align:left;padding:14px;border:1px solid var(--ln);border-radius:10px;background:var(--sf);margin-bottom:8px;font-size:15px;}
+.bar{display:flex;align-items:center;gap:10px;padding:9px 0;font-size:14px;width:100%;text-align:left;}
+.bar span:first-child{width:96px;flex:none;}
+.bar i{display:block;height:8px;border-radius:4px;background:var(--ac);min-width:4px;}
+.bar em{font-style:normal;color:var(--mut);font-size:12.5px;margin-left:auto;}
+.cam{height:240px;border-radius:10px;background:repeating-linear-gradient(135deg,var(--soft) 0 12px,var(--bg) 12px 24px);display:flex;align-items:flex-start;justify-content:space-between;padding:10px;font-size:13px;color:var(--mut);}
+.badge{background:var(--warn);color:#fff;font-weight:700;padding:3px 8px;border-radius:5px;font-size:12px;}
+.item:active{background:var(--bg);}
+button:active{opacity:.75;}
+.offl{position:fixed;top:0;left:0;right:0;z-index:70;background:var(--warn);color:#fff;font-size:13px;text-align:center;padding:calc(6px + env(safe-area-inset-top,0px)) 12px 6px;}
+.cover{z-index:60;background:var(--sf);}
+.cnt{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--mut);margin:-8px 0 12px;}
+.cnt button{color:var(--ac);font-weight:600;font-size:13px;}
+.resp{margin-top:12px;padding:10px 12px;border-left:3px solid var(--ac);background:var(--soft);font-size:13.5px;}
+.resp b{display:block;font-size:12px;color:var(--mut);margin-bottom:2px;}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;}}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:13.5px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:40;max-width:88%;text-align:center;}
+#toast.on{opacity:1;}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">JanNetra</div>
+  <div class="hr"><span class="who" id="whoTop"></span><button class="lang" id="hideBtn" aria-label="Hide the app quickly">Hide</button><button class="lang" id="langBtn" aria-label="Change language">हिं</button></div>
+</header>
+
+<section class="view on" id="v-feed">
+  <div class='livebar' id='livebar'>
+    <button class='lv go' data-lg='1'>Go live<small>Faces are blurred</small></button>
+    <button class='lv' data-lw='Traffic stop at ITO, Delhi'><span class='th'><b>LIVE</b><em>212</em></span><span class='tx'>Traffic stop at ITO<small>Delhi</small></span></button>
+    <button class='lv' data-lw='Ration shop at night, Dharavi, Mumbai'><span class='th'><b>LIVE</b><em>148</em></span><span class='tx'>Ration shop at night<small>Mumbai</small></span></button>
+    <button class='lv' data-lw='Toll plaza on NH66, Kerala'><span class='th'><b>LIVE</b><em>64</em></span><span class='tx'>Toll plaza on NH66<small>Kerala</small></span></button>
+    <button class='lv' data-lw='RTO counter 7, Bhopal'><span class='th'><b>LIVE</b><em>31</em></span><span class='tx'>RTO counter 7<small>Bhopal</small></span></button>
+  </div>
+  <div class="tools"><input class="srch" id="q" type="search" placeholder="Search reports" aria-label="Search reports"><select class="sort" id="typeF" aria-label="Filter by type"></select><button class="sort" id="sort">Latest</button></div>
+  <div class="chips" id="chips"></div>
+  <div id="feed"></div>
+</section>
+
+<section class="view" id="v-new">
+  <div class="form">
+    <div class="note" id="safe"><span>Stay safe. Record from a distance and never confront anyone.</span><button id="safeX">Got it</button></div>
+    <h2 data-i="what">What kind of corruption</h2>
+    <div class="types" id="types"></div>
+    <h2 data-i="where">Where</h2>
+    <select class="fld" id="city"></select>
+    <h2 data-i="happened">What happened</h2>
+    <textarea class="fld" id="body" maxlength="500" placeholder="Officer name or badge, time, amount asked, what you saw"></textarea>
+    <div class="cnt"><span id="cnt">0 / 500</span><button id="mic" hidden>Speak instead</button></div>
+    <div class="dup" id="dup" hidden></div>
+    <h2>Office or department (optional)</h2>
+    <input class="fld" id="off" placeholder="For example, RTO Bhopal, counter 7">
+    <h2>When did it happen</h2>
+    <div class="types" id="whenT"><button data-w="Just now" class="on">Just now</button><button data-w="Today">Today</button><button data-w="This week">This week</button></div>
+    <h2>Amount asked (optional)</h2>
+    <input class="fld" id="amt" inputmode="numeric" placeholder="₹">
+    <h2 data-i="proof">Evidence</h2>
+    <button class="add" id="addBtn">Add photo or video</button>
+    <div class="file" id="file" hidden>IMG_2041.jpg
+      <small>Location data removed. Faces and number plates blurred.</small></div>
+    <button class="add" id="liveBtn" style="margin-top:8px">Go live instead</button>
+    <div class="set" style="border-top:0;padding:16px 0 0"><span>Allow comments</span><button class="sw on" id="allowC" aria-label="Allow comments"></button></div>
+    <h2 data-i="postas">You will post as</h2>
+    <div class="as"><span id="aliasNew"></span><button id="reroll1">New name</button></div>
+    <div class="err" id="err"></div>
+    <button class="go" id="send" data-i="send">Send report</button>
+  </div>
+</section>
+
+<section class="view" id="v-me">
+  <div class="sec">
+    <h2 data-i="alias">Your anonymous name</h2>
+    <div class="alias" id="aliasMe"></div>
+    <p class="sub">Not linked to your phone number or Telegram name. Change it any time.</p>
+    <button class="link" id="reroll2">Get a new name</button>
+  </div>
+  <div class="sec">
+    <h2 data-i="mine">Your reports</h2>
+    <div id="mine"></div>
+  </div>
+  <div class="sec">
+    <div class="stats" id="stats"></div><p class="sub" style="margin-bottom:14px">Confirm 5 reports or post 2 to become a trusted witness.</p><h2>Saved</h2><div id="saved"></div></div>
+  <div class="sec"><h2>Settings</h2>
+    <div class="set"><span>Theme</span><div class="seg" id="thm"><button data-th="auto" class="on">Auto</button><button data-th="light">Light</button><button data-th="dark">Dark</button></div></div>
+    <div class="set"><span>Text size</span><div class="seg" id="fsz"><button data-fs="15px" class="on">Normal</button><button data-fs="17px">Large</button></div></div>
+    <div class="set"><span>Alerts for cities I follow</span><button class="sw on" data-n="city" aria-label="Alerts for cities I follow"></button></div>
+    <div class="set"><span>Replies and confirmations</span><button class="sw on" data-n="rep" aria-label="Replies and confirmations"></button></div>
+    <div class="set"><span>Home city</span><select class="fld" id="home" style="width:auto"></select></div>
+    <div class="set"><span>Following</span><span class="sub" id="fol" style="margin:0">None yet</span></div>
+  </div>
+  <div class="sec"><h2>Help and your rights</h2>
+    <p class="sub help">In danger right now? Call <b>112</b>. Anti-corruption helpline numbers differ by state, so look up your state’s bureau or Lokayukta before you call.</p>
+    <p class="sub help" style="margin-top:8px"><a href="https://rtionline.gov.in" target="_blank" rel="noopener">File an RTI online</a> for central government bodies. Open any report and tap “Draft RTI” to get the text.</p>
+    <p class="sub help" style="margin-top:8px"><a href="https://cvc.gov.in" target="_blank" rel="noopener">Central Vigilance Commission</a></p>
+    <p class="sub" style="margin-top:8px">Wrong or unfair post? Use Flag post. Moderators review flagged posts, and anyone named without proof is removed.</p>
+    <p class="sub" style="margin-top:8px">Need to hide the app fast? Tap Hide at the top. A plain notes screen covers everything. Tap its title 3 times to come back.</p>
+  </div>
+  <div class="sec">
+    <h2>What we keep</h2>
+    <div class="keep">
+      <div><h4>Stored</h4><ul><li>Report text</li><li>Blurred media</li><li>City</li></ul></div>
+      <div><h4>Never stored</h4><ul><li>Your IP address</li><li>Exact location</li><li>Contacts or name</li></ul></div>
+    </div>
+    <button class="danger" id="wipe">Delete all my reports</button>
+    <button class="link" id="exportBtn" style="display:block">Copy my data</button>
+    <button class="danger" id="delAcct" style="display:block">Delete account</button>
+  </div>
+</section>
+
+<section class="view" id="v-explore"><div id="explore"></div></section>
+<section class="view" id="v-alerts"><div id="alerts"></div></section>
+<div class="offl" id="offl" hidden>You are offline. Reports send again when you are back online.</div>
+<div class="full cover" id="cover"><h1 style="font-size:22px">Notes</h1><p class="sub" style="font-size:15px;line-height:1.8;color:var(--ink)">Milk, eggs, bread.<br>Call Sharma ji about the electricity bill.<br>Recharge the phone on Friday.</p></div>
+<div class="full" id="ob"></div><div class="full" id="liveScr"></div>
+<div class="shade" id="shade"></div><div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Report"></div>
+<nav>
+  <button class="on" data-v="feed"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span data-i="tFeed">Feed</span></button>
+  <button data-v="explore"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg><span data-i="tExp">Explore</span></button>
+  <button data-v="new"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span data-i="tNew">Report</span></button>
+  <button data-v="alerts" id="nAl" class="dot"><svg viewBox="0 0 24 24"><path d="M6 17v-6a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21h4"/></svg><span data-i="tAl">Alerts</span></button>
+  <button data-v="me"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg><span data-i="tMe">You</span></button>
+</nav>
+<div id="toast"></div>
+
+<script>
+/* All data goes through `api`. Replace these functions with fetch() calls to your own server later. */
+const api={
+  list(){return Promise.resolve(DB.items);},
+  create(r){DB.items.unshift(r);return Promise.resolve(r);},
+  confirm(id){const x=DB.items.find(i=>i.id===id);x.conf+=1;return Promise.resolve(x);},
+  wipe(){DB.items=DB.items.filter(i=>!i.mine);return Promise.resolve();}
+};
+const STATUS=['In review','Verified','Sent to authority','Action taken'];
+const STEPS=['Reported','Verified by people nearby','Sent to the authority','Action taken'];
+const TYPES=['Police','Traffic','Ration (PDS)','Government office','Hospital','School','Other'];
+const CITIES=['Delhi','Mumbai','Bengaluru','Bhopal','Kerala','Other city'];
+const ADJ=['Quiet','Steady','Bright','Calm','Sharp','Patient','Honest','Careful'];
+const NOUN=['Witness','Lantern','Heron','Banyan','Compass','Monsoon','Sparrow','Ledger'];
+const T={hi:{what:'किस तरह का भ्रष्टाचार',where:'कहाँ',happened:'क्या हुआ',proof:'सबूत',postas:'आप इस नाम से पोस्ट करेंगे',send:'रिपोर्ट भेजें',alias:'आपका गुमनाम नाम',mine:'आपकी रिपोर्ट',tFeed:'फ़ीड',tNew:'रिपोर्ट',tMe:'आप',tExp:'खोजें',tAl:'अलर्ट',see:'मैंने भी देखा',seen:'आपने पुष्टि की'},
+  en:{what:'What kind of corruption',where:'Where',happened:'What happened',proof:'Evidence',postas:'You will post as',send:'Send report',alias:'Your anonymous name',mine:'Your reports',tFeed:'Feed',tNew:'Report',tMe:'You',tExp:'Explore',tAl:'Alerts',see:'I saw this too',seen:'You confirmed'}};
+let lang='en',city='All India',type=TYPES[0],sel=false,mineConf={},q='',sort='new',cur=null,allowC=true,saved={},flagged={},follow={},prefs={city:1,rep:1};
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const mkAlias=()=>pick(ADJ)+' '+pick(NOUN)+' '+(100+Math.floor(Math.random()*900));
+let alias=mkAlias();
+const DB={items:[
+ {id:1,alias:'Steady Heron 412',city:'Delhi',type:'Police',time:'23 min ago',title:'Traffic constable asking ₹500 at the CP roundabout',body:'Stopped for no reason and asked for cash to let me go. Badge 4782. He was doing the same to other cars.',st:1,conf:38,media:true},
+ {id:2,alias:'Calm Ledger 207',city:'Mumbai',type:'Ration (PDS)',time:'1 hr ago',title:'Ration dealer says stock hasn’t come, but a truck was loaded at night',body:'Dharavi colony has had no rice for three months. Saw sacks going into a truck behind the shop around 11 pm.',st:0,conf:12,media:true},
+ {id:3,alias:'Quiet Banyan 561',city:'Bhopal',type:'Government office',time:'2 hr ago',title:'RTO clerk asked ₹2,000 for a licence renewal that is free online',body:'Applied on the Sarathi portal. Counter 7 said the server was down and asked for cash instead.',st:2,conf:61,media:false,mine:true},
+ {id:4,alias:'Patient Compass 138',city:'Bengaluru',type:'Hospital',time:'5 hr ago',title:'Government hospital doctor sends patients to his private clinic',body:'Refused to examine my mother until tests were done at his clinic. Three other families said the same.',st:3,conf:94,media:false},
+ {id:5,alias:'Bright Monsoon 884',city:'Kerala',type:'Traffic',time:'Yesterday',title:'Toll plaza charging ₹80 instead of ₹40, no receipt',body:'Cash lane only, no FASTag scan. Two weeks now. Video shows the collector pocketing the difference.',st:1,conf:27,media:true}
+]};
+DB.alerts=[{x:'Your report about the RTO clerk in Bhopal was sent to the authority.',t:'2 hr ago'},{x:'61 people confirmed your report.',t:'3 hr ago'},{x:'New report in Delhi near Connaught Place.',t:'Yesterday'}];
+DB.items[0].cm=[{a:'Calm Ledger 207',x:'Same officer took ₹200 from me last week at the same spot.'},{a:'Honest Sparrow 330',x:'The badge number matches what I saw. I will add my video.'}];
+DB.items[2].cm=[{a:'Careful Lantern 719',x:'This happens at counter 7 every month. File the RTI.'}];
+DB.items[3].resp={by:'Official response, state health department',x:'The doctor was served a notice. The OPD now displays that tests at the hospital are free.'};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const t=k=>T[lang][k]||'';
+function toast(m){const e=$('#toast');e.textContent=m;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),2600);}
+function applyLang(){document.querySelectorAll('[data-i]').forEach(e=>{const v=t(e.dataset.i);if(v)e.textContent=v;});
+  $('#langBtn').textContent=lang==='en'?'हिं':'EN';document.documentElement.lang=lang;renderFeed();}
+function renderChips(){const all=['All India','Following',...CITIES.slice(0,5)];
+  $('#chips').innerHTML=all.map(c=>`<button class="chip${c===city?' on':''}" data-c="${c}">${c}</button>`).join('');}
+async function renderFeed(){
+  let rows=(await api.list()).filter(i=>(city==='All India'||(city==='Following'?follow[i.city]:i.city===city))&&(!tf||i.type===tf)&&(!q||(i.title+i.body+i.city+i.type).toLowerCase().includes(q)));
+  if(sort==='top')rows=[...rows].sort((a,b)=>b.conf-a.conf);
+  $('#feed').innerHTML=rows.length?rows.map(i=>`
+  <article class="item" data-o="${i.id}">
+    <div class="meta"><b>${esc(i.alias)}</b><span>${esc(i.city)}</span><span>${esc(i.type)}</span><span>${esc(i.time)}</span></div>
+    <h3>${esc(i.title)}</h3><p>${esc(i.body)}</p>
+    ${i.media?'<div class="proof">Photo evidence, location removed</div>':''}
+    <div class="row"><span class="grp"><span class="st s${i.st}"><i></i>${STATUS[i.st]}</span><span class="cm">${(i.cm||[]).length} comments</span></span>
+    <button class="see${mineConf[i.id]?' did':''}" data-id="${i.id}">${mineConf[i.id]?t('seen'):t('see')} · ${i.conf}</button></div>
+  </article>`).join(''):'<div class="empty">No reports from here yet. Be the first to post.</div>';}
+async function renderMine(){
+  const mine=(await api.list()).filter(i=>i.mine);
+  $('#mine').innerHTML=mine.length?mine.map(i=>`<div class="mrep"><h3>${esc(i.title)}</h3>
+   <ul class="trk">${STEPS.map((s,n)=>`<li class="${n<=i.st?'d':''}">${s}</li>`).join('')}</ul></div>`).join('')
+   :'<p class="sub">You have not posted anything yet.</p>';}
+function show(v){document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  if(v==='me'){renderMine();renderSaved();renderStats();}if(v==='explore')renderExplore();if(v==='alerts')renderAlerts();window.scrollTo(0,0);}
+function setAlias(a){alias=a;$('#aliasNew').textContent=a;$('#aliasMe').textContent=a;$('#whoTop').textContent=a;}
+function renderTypes(){$('#types').innerHTML=TYPES.map(x=>`<button data-t="${x}" class="${x===type?'on':''}">${x}</button>`).join('');}
+
+document.addEventListener('click',async e=>{
+  const c=e.target.closest('[data-c]');if(c){city=c.dataset.c;renderChips();renderFeed();return;}
+  const ty=e.target.closest('[data-t]');if(ty){type=ty.dataset.t;renderTypes();return;}
+  const s=e.target.closest('.see');if(s){const id=+s.dataset.id;if(!mineConf[id]){mineConf[id]=1;await api.confirm(id);toast('Thanks. Your confirmation helps others trust this report.');}renderFeed();return;}
+  const o=e.target.closest('[data-o]');if(o){openSheet(+o.dataset.o);return;}
+  const a=e.target.closest('[data-a]');if(a){act(a.dataset.a);return;}
+  const n=e.target.closest('nav button');if(n)show(n.dataset.v);
+});
+async function copy(txt,msg){try{await navigator.clipboard.writeText(txt);toast(msg);}catch(e){toast('Copy is not available in this view.');}}
+async function share(){const txt=cur.title+' (JanNetra)';
+  try{if(navigator.share){await navigator.share({title:'JanNetra',text:txt});return;}}catch(e){if(e.name==='AbortError')return;}
+  copy(txt,'Link text copied.');}
+function openSheet(id){cur=DB.items.find(x=>x.id===id);drawSheet();$('#shade').classList.add('on');$('#sheet').classList.add('on');}
+function closeSheet(){$('#shade').classList.remove('on');$('#sheet').classList.remove('on');}
+function drawSheet(){const i=cur;if(!i)return;
+  $('#sheet').innerHTML=`<div class="meta"><b>${esc(i.alias)}</b><span>${esc(i.city)}</span><span>${esc(i.type)}</span><span>${esc(i.time)}</span></div>
+  <h3>${esc(i.title)}</h3><p style="font-size:14.5px">${esc(i.body)}</p>
+  ${i.amt?`<p class="sub">Amount asked: ₹${esc(i.amt)}</p>`:''}${i.off?`<p class="sub">Office: ${esc(i.off)}</p>`:''}
+  <div class="row"><span class="st s${i.st}"><i></i>${STATUS[i.st]}</span><span class="cm">${i.conf} confirmed</span></div>
+  <ul class="trk" style="margin-top:14px">${STEPS.map((x,n)=>`<li class="${n<=i.st?'d':''}">${x}</li>`).join('')}</ul>${i.resp?`<div class="resp"><b>${esc(i.resp.by)}</b>${esc(i.resp.x)}</div>`:''}
+  <div class="acts"><button data-a="save" class="${saved[i.id]?'on':''}">${saved[i.id]?'Saved':'Save'}</button><button data-a="share">Share</button><button data-a="wa">WhatsApp</button><button data-a="fol" class="${follow[i.city]?'on':''}">${follow[i.city]?'Following '+esc(i.city):'Follow '+esc(i.city)}</button><button data-a="rti">Draft RTI</button><button data-a="flag">${flagged[i.id]?'Flagged':'Flag post'}</button><button data-a="close">Close</button></div>
+  <h2 style="font-size:13px;color:var(--mut);margin:6px 0">Comments</h2>
+  ${(i.cm||[]).map(c=>`<div class="cmt"><b>${esc(c.a)}</b>${esc(c.x)}</div>`).join('')||'<p class="sub">No comments yet.</p>'}
+  ${i.nc?'<p class="sub" style="margin-top:8px">The author turned comments off.</p>':`<div class="cin"><input class="fld" id="cin" placeholder="Comment as ${esc(alias)}"><button data-a="cmt">Post</button></div>`}`;}
+function act(k){
+  if(k==='close')return closeSheet();
+  if(k==='share')return share();
+  if(k==='wa')return window.open('https://wa.me/?text='+encodeURIComponent(cur.title+' (JanNetra)'),'_blank');
+  if(k==='rti')return copy(`To,\nThe Public Information Officer,\n${cur.type} department, ${cur.city}\n\nSubject: Information under Section 6(1) of the Right to Information Act, 2005\n\nI request the following information:\n1. Action taken, if any, on complaints about: ${cur.title}.\n2. Names and designations of officials on duty at the place and time mentioned.\n3. The fee schedule and receipt rules for this service.\n\nDate: ____    Place: ${cur.city}\nApplicant: ____`,'RTI draft copied. Paste it into your application.');
+  if(k==='save'){saved[cur.id]=!saved[cur.id];toast(saved[cur.id]?'Saved to your list.':'Removed from saved.');}
+  if(k==='fol'){follow[cur.city]=!follow[cur.city];renderFol();toast(follow[cur.city]?'Following '+cur.city+'.':'Unfollowed '+cur.city+'.');}
+  if(k==='flag'){flagged[cur.id]=1;toast('Thanks. Moderators will take a look.');}
+  if(k==='cmt'){const v=$('#cin').value.trim();if(!v)return;(cur.cm=cur.cm||[]).push({a:alias,x:v});renderFeed();}
+  drawSheet();}
+function renderFol(){const f=Object.keys(follow).filter(k=>follow[k]);$('#fol').textContent=f.length?f.join(', '):'None yet';}
+function renderSaved(){const l=DB.items.filter(i=>saved[i.id]);
+  $('#saved').innerHTML=l.length?l.map(i=>`<div class="mrep" data-o="${i.id}" style="cursor:pointer"><h3 style="margin:0">${esc(i.title)}</h3></div>`).join(''):'<p class="sub">Tap Save inside any report to keep it here.</p>';}
+function renderAlerts(){$('#nAl').classList.remove('on2');
+  $('#alerts').innerHTML=DB.alerts.map(a=>`<div class="al">${esc(a.x)}<small>${esc(a.t)}</small></div>`).join('')||'<div class="empty">Nothing new.</div>';}
+function pushAlert(x){DB.alerts.unshift({x,t:'Just now'});if(!$('#v-alerts').classList.contains('on'))$('#nAl').classList.add('on2');else renderAlerts();}
+function setSeg(sel,b){document.querySelectorAll(sel+' button').forEach(x=>x.classList.toggle('on',x===b));}
+document.addEventListener('click',e=>{
+  const th=e.target.closest('[data-th]');if(th){setSeg('#thm',th);const v=th.dataset.th;if(v==='auto')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',v);}
+  const fs=e.target.closest('[data-fs]');if(fs){setSeg('#fsz',fs);document.body.style.setProperty('--fs',fs.dataset.fs);}
+  const n=e.target.closest('[data-n]');if(n){n.classList.toggle('on');prefs[n.dataset.n]=n.classList.contains('on')?1:0;}
+  if(e.target.id==='allowC'){e.target.classList.toggle('on');allowC=e.target.classList.contains('on');}
+  if(e.target.id==='shade')closeSheet();
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet();});
+$('#q').oninput=e=>{q=e.target.value.trim().toLowerCase();renderFeed();};
+$('#sort').onclick=()=>{sort=sort==='new'?'top':'new';$('#sort').textContent=sort==='new'?'Latest':'Most confirmed';renderFeed();};
+const LS={get(k,d){try{const v=localStorage.getItem('jn_'+k);return v?JSON.parse(v):d;}catch(e){return d;}},set(k,v){try{localStorage.setItem('jn_'+k,JSON.stringify(v));}catch(e){}}};
+let ob=false,liveT=null,liveS=0,liveV=1;
+function persist(){LS.set('st',{lang,alias,saved,follow,prefs,ob,home:$('#home').value,theme:document.documentElement.getAttribute('data-theme')||'auto',fs:(document.body.style.getPropertyValue('--fs')||'15px').trim()});}
+function syncSettings(){const th=document.documentElement.getAttribute('data-theme')||'auto';const f=(document.body.style.getPropertyValue('--fs')||'15px').trim();
+  setSeg('#thm',document.querySelector('[data-th="'+th+'"]'));setSeg('#fsz',document.querySelector('[data-fs="'+f+'"]'));
+  document.querySelectorAll('[data-n]').forEach(n=>n.classList.toggle('on',!!prefs[n.dataset.n]));renderFol();}
+function renderOb(n){renderOb0(n);$('#ob').insertAdjacentHTML('afterbegin','<p class="sub">Step '+n+' of 3</p>');}
+function renderOb0(n){const o=$('#ob');o.classList.add('on');
+  if(n===1)o.innerHTML=`<div class="brand">JanNetra</div><h1>Report corruption without giving your name</h1><p class="sub">Pick a language to begin.</p><div style="margin-top:22px"><button class="opt" data-ol="en">English</button><button class="opt" data-ol="hi">हिन्दी</button></div>`;
+  if(n===2)o.innerHTML=`<h1>Which city should we watch for you?</h1><p class="sub">You get an alert when someone reports there. You can follow more later.</p><div style="margin-top:22px">${CITIES.map(c=>`<button class="opt" data-oc="${c}">${c}</button>`).join('')}<button class="opt" data-oc="">Skip for now</button></div>`;
+  if(n===3)o.innerHTML=`<h1>You are ${esc(alias)}</h1><p class="sub">This name is random. We never ask for your phone number or real name, and we strip location data from every photo you add.</p><button class="link" data-orr="1">Get a different name</button><button class="go" data-od="1" style="margin-top:28px">Start</button>`;}
+function renderStats(){const m=DB.items.filter(i=>i.mine).length,c=Object.keys(mineConf).length,lv=(m>=2||c>=5)?'Trusted witness':'New witness';
+  $('#stats').innerHTML=`<div><b>${m}</b>reports</div><div><b>${c}</b>confirmed</div><div><b style="font-size:14px;line-height:28px">${lv}</b>level</div>`;}
+function renderExplore(){const it=DB.items;const by=k=>{const m={};it.forEach(i=>m[i[k]]=(m[i[k]]||0)+1);return Object.entries(m).sort((a,b)=>b[1]-a[1]);};
+  const c=by('city'),t=by('type'),mx=a=>Math.max(...a.map(x=>x[1]),1);
+  const row=(n,v,a,b)=>`<${b?'button':'div'} class="bar"${b?' data-xc="'+esc(n)+'"':''}><span>${esc(n)}</span><i style="width:${v/mx(a)*55}%"></i><em>${v}</em></${b?'button':'div'}>`;
+  const off=(h,x)=>`<div class="mrep"><h3 style="margin:0 0 2px">${h}</h3><p class="sub" style="margin:0">${x}</p></div>`;
+  $('#explore').innerHTML=`<div class="sec"><div class="stats"><div><b>${it.length}</b>reports</div><div><b>${it.filter(i=>i.st>=1).length}</b>verified</div><div><b>${it.filter(i=>i.st===3).length}</b>action taken</div></div>
+  <h2>Cities</h2>${c.map(([n,v])=>row(n,v,c,1)).join('')}
+  <h2>By type</h2>${t.map(([n,v])=>row(n,v,t,0)).join('')}
+  <h2>Offices named in more than one report</h2>${off('Counter 7, RTO office, Bhopal','14 reports. Latest 2 hours ago.')}${off('Kazhakuttom toll plaza, NH66','9 reports.')}${off('CP roundabout traffic post, Delhi','7 reports.')}</div>`;}
+function openLive(mode,title){const l=$('#liveScr');l.classList.add('on');
+  if(mode==='new')l.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center"><h1 style="margin:0">Go live</h1><button class="link" data-lx="1" style="margin:0">Cancel</button></div>
+  <p class="sub" style="margin:8px 0 14px">Faces and number plates are blurred before anyone watches. Your exact location is never shown.</p>
+  <input class="fld" id="lt" placeholder="What is happening?" style="margin-bottom:10px"><select class="fld" id="lc">${CITIES.map(c=>`<option>${c}</option>`).join('')}</select>
+  <div class="cam" style="margin-top:12px"><span>Camera preview</span></div><button class="go" data-ls="1">Start live</button>`;
+  else l.innerHTML=`<div class="cam"><span class="badge">LIVE</span><span><b>${200+Math.floor(Math.random()*900)}</b> watching</span></div><h1 style="font-size:20px">${esc(title)}</h1>
+  <div class="cmt"><b>Calm Ledger 207</b>Same officer was here yesterday.</div><div class="cmt"><b>Steady Heron 412</b>If anyone is in danger, call 112.</div><button class="go" data-lx="1">Leave</button>`;}
+function runLive(title,c){liveS=0;liveV=1;const l=$('#liveScr');
+  l.innerHTML=`<div class="cam"><span class="badge">LIVE</span><span><b id="lv">1</b> watching</span><span id="ls">0:00</span></div><h1 style="font-size:20px">${esc(title)}</h1><p class="sub">${esc(c)}. Blur is on.</p><button class="go" data-le="1" style="background:var(--warn);color:#fff">End live</button>`;
+  l.dataset.t=title;l.dataset.c=c;
+  liveT=setInterval(()=>{liveS++;if(Math.random()<.6)liveV++;$('#ls').textContent=Math.floor(liveS/60)+':'+String(liveS%60).padStart(2,'0');$('#lv').textContent=liveV;},1000);}
+async function endLive(){clearInterval(liveT);const l=$('#liveScr');
+  await api.create({id:Date.now(),alias,city:l.dataset.c,type:'Other',time:'Just now',title:'Live: '+l.dataset.t,body:'Live report, '+Math.floor(liveS/60)+' min '+(liveS%60)+' sec. The replay appears after review.',st:0,conf:0,media:true,mine:true,cm:[]});
+  l.classList.remove('on');city='All India';renderChips();await renderFeed();show('feed');toast('Live ended. It is saved as a report.');}
+function dupCheck(){const w=$('#body').value.toLowerCase().match(/[a-z]{5,}/g)||[];const c=$('#city').value;
+  const m=DB.items.find(i=>i.city===c&&i.type===type&&!i.mine&&w.filter(x=>(i.title+' '+i.body).toLowerCase().includes(x)).length>=2);
+  const d=$('#dup');if(m){d.hidden=false;d.innerHTML='A similar report already exists in '+esc(c)+': '+esc(m.title)+'<button data-o="'+m.id+'">Open it and confirm instead</button>';}else d.hidden=true;}
+$('#body').addEventListener('input',dupCheck);$('#city').addEventListener('change',dupCheck);
+let delArm=false;
+$('#delAcct').onclick=()=>{const b=$('#delAcct');
+  if(!delArm){delArm=true;b.textContent='Tap again to delete your account';setTimeout(()=>{delArm=false;b.textContent='Delete account';},4000);return;}
+  api.wipe();try{localStorage.removeItem('jn_st');}catch(e){}
+  saved={};follow={};mineConf={};ob=false;delArm=false;b.textContent='Delete account';setAlias(mkAlias());renderFeed();renderFol();renderOb(1);};
+$('#exportBtn').onclick=()=>copy(JSON.stringify({alias,reports:DB.items.filter(i=>i.mine),saved:Object.keys(saved).filter(k=>saved[k])},null,1),'Your data was copied.');
+document.addEventListener('click',async e=>{
+  const g=k=>e.target.closest('['+k+']');let x;
+  if(x=g('data-ol')){lang=x.dataset.ol;applyLang();renderOb(2);}
+  else if(x=g('data-oc')){if(x.dataset.oc){follow[x.dataset.oc]=true;renderFol();}renderOb(3);}
+  else if(g('data-orr')){setAlias(mkAlias());renderOb(3);}
+  else if(g('data-od')){ob=true;$('#ob').classList.remove('on');}
+  else if(g('data-lg')||e.target.id==='liveBtn')openLive('new');
+  else if(x=g('data-lw'))openLive('watch',x.dataset.lw);
+  else if(g('data-lx'))$('#liveScr').classList.remove('on');
+  else if(g('data-ls')){const t=$('#lt').value.trim();if(!t){toast('Add a short title first.');return;}runLive(t,$('#lc').value);}
+  else if(g('data-le'))await endLive();
+  else if(x=g('data-xc')){city=x.dataset.xc;renderChips();renderFeed();show('feed');}
+  else if(e.target.id==='safeX')$('#safe').hidden=true;
+  if(g('data-t'))dupCheck();
+  setTimeout(persist,0);
+});
+let whenSel='Just now',tf='';
+function updCnt(){$('#cnt').textContent=$('#body').value.length+' / 500';}
+$('#body').addEventListener('input',()=>{updCnt();LS.set('draft',$('#body').value);});
+{const dr=LS.get('draft','');if(dr){$('#body').value=dr;updCnt();}}
+$('#typeF').innerHTML='<option value="">All types</option>'+TYPES.map(x=>`<option>${x}</option>`).join('');
+$('#typeF').onchange=e=>{tf=e.target.value;renderFeed();};
+$('#home').innerHTML=CITIES.map(c=>`<option>${c}</option>`).join('');
+$('#home').onchange=()=>{$('#city').value=$('#home').value;persist();};
+document.addEventListener('click',e=>{const w=e.target.closest('[data-w]');if(w){whenSel=w.dataset.w;document.querySelectorAll('#whenT button').forEach(b=>b.classList.toggle('on',b===w));}});
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(SR){$('#mic').hidden=false;$('#mic').onclick=()=>{const r=new SR();r.lang=lang==='hi'?'hi-IN':'en-IN';r.interimResults=false;
+  r.onresult=e=>{const b=$('#body');b.value=(b.value+' '+e.results[0][0].transcript).trim().slice(0,500);updCnt();dupCheck();LS.set('draft',b.value);};
+  r.onerror=()=>toast('Could not hear you. Try again.');
+  try{r.start();toast('Listening. Speak now.');}catch(x){}};}
+$('#hideBtn').onclick=()=>$('#cover').classList.add('on');
+{let ct=0,tm;$('#cover h1').onclick=()=>{ct++;clearTimeout(tm);tm=setTimeout(()=>ct=0,1200);if(ct>=3){ct=0;$('#cover').classList.remove('on');}};}
+window.addEventListener('offline',()=>$('#offl').hidden=false);
+window.addEventListener('online',()=>{$('#offl').hidden=true;toast('Back online.');});
+if(!navigator.onLine)$('#offl').hidden=false;
+$('#langBtn').onclick=()=>{lang=lang==='en'?'hi':'en';applyLang();};
+$('#reroll1').onclick=$('#reroll2').onclick=()=>setAlias(mkAlias());
+$('#addBtn').onclick=()=>{sel=true;$('#addBtn').hidden=true;$('#file').hidden=false;};
+$('#send').onclick=async()=>{
+  if(!navigator.onLine){toast('You are offline. Your text is saved as a draft.');return;}
+  const b=$('#body').value.trim();
+  if(b.length<20){$('#err').textContent='Add a few more details, at least one or two sentences.';return;}
+  $('#err').textContent='';
+  const first=b.split(/[.!?\n]/)[0].slice(0,90);
+  const r=await api.create({id:Date.now(),alias,city:$('#city').value,type,time:whenSel,title:first,body:b,st:0,conf:0,media:sel,mine:true,amt:$('#amt').value.trim(),off:$('#off').value.trim(),nc:!allowC,cm:[]});
+  $('#amt').value='';$('#off').value='';LS.set('draft','');updCnt();
+  setTimeout(()=>{if(prefs.rep){r.conf+=3;pushAlert('3 people nearby confirmed your report.');renderFeed();}},5000);
+  $('#body').value='';sel=false;$('#addBtn').hidden=false;$('#file').hidden=true;
+  city='All India';renderChips();await renderFeed();show('feed');toast('Sent. People nearby will review it.');
+};
+let wipeArm=false;
+$('#wipe').onclick=async()=>{
+  if(!wipeArm){wipeArm=true;$('#wipe').textContent='Tap again to delete for good';setTimeout(()=>{wipeArm=false;$('#wipe').textContent='Delete all my reports';},4000);return;}
+  await api.wipe();wipeArm=false;$('#wipe').textContent='Delete all my reports';renderMine();renderFeed();toast('All your reports were deleted.');
+};
+$('#city').innerHTML=CITIES.map(c=>`<option>${c}</option>`).join('');
+const P=LS.get('st',null);
+if(P){lang=P.lang||lang;alias=P.alias||alias;saved=P.saved||{};follow=P.follow||{};prefs=P.prefs||prefs;ob=!!P.ob;if(P.home)$('#home').value=P.home;
+  if(P.theme&&P.theme!=='auto')document.documentElement.setAttribute('data-theme',P.theme);
+  if(P.fs)document.body.style.setProperty('--fs',P.fs);}
+renderChips();renderTypes();setAlias(alias);applyLang();syncSettings();
+$('#city').value=$('#home').value;
+if(!ob)renderOb(1);
+</script>
+</body>
+</html>
