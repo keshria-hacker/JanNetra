@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block title %}File a report{% endblock %}
+{% block main %}
+<section class="sheet"><small>Private submission</small><h1>File a report</h1>
+<p>Leave out names, exact addresses and contact details. Your description could still identify you. <a href="/#privacy">Read about privacy</a>.</p>
+{% if errors %}<ul role="alert">{% for error in errors %}<li>{{error}}</li>{% endfor %}</ul>{% endif %}
+<form method="post" autocomplete="off">
+<input type="hidden" name="nonce" value="{{nonce}}">
+<label>Category<select required name="topic"><option value="">Choose a category</option>{% for t in topics %}<option {% if request.form.get('topic')==t %}selected{% endif %}>{{t}}</option>{% endfor %}</select></label>
+<label>City or region (optional)<input name="area" maxlength="80" value="{{request.form.get('area','')}}"></label>
+<label>What happened? <sup>40–2,000 characters</sup><textarea spellcheck="false" required name="story" minlength="40" maxlength="2000" rows="7" placeholder="Describe what you saw, roughly when it happened and which service was involved.">{{request.form.get('story','')}}</textarea></label>
+<label class="check"><input type="checkbox" required name="consent" value="yes" {% if request.form.get("consent")=="yes" %}checked{% endif %}>I believe this account is accurate and agree to private review and possible publication of a redacted summary.</label>
+<button>Submit report <span>→</span></button></form></section>
+{% endblock %}

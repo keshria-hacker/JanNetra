@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block title %}Report status{% endblock %}
+{% block main %}
+<section class="sheet"><small>Report status</small>
+{% if code %}<h1>Report received</h1><p>Save this private code before leaving. It cannot be recovered.</p><code>{{code}}</code><a class="link" href="/track">Track report →</a>
+{% else %}<h1>Track report</h1><form method="post" autocomplete="off"><label>Private tracking code<input name="code" required pattern="[0-9a-fA-F]{32}" maxlength="32" placeholder="32 characters" spellcheck="false"></label><button>Check status →</button></form>
+{% if status %}<h3 role="status">{{status}}</h3>{% endif %}
+{% endif %}</section>
+{% endblock %}

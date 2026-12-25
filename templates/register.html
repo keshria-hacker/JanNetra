@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block title %}Public register{% endblock %}
+{% block main %}
+<section class="sheet"><small>Reviewed summaries</small><h1>Public register</h1>
+{% for row in rows[:10] %}<article><small>{{row.topic}} · {{row.published}}</small><h3>{{row.title}}</h3><p>{{row.summary}}</p></article>
+{% else %}<p>No summaries to display. Reports stay private until a reviewer publishes a redacted account.</p><a href="/report" class="link">File a report →</a>{% endfor %}
+{% if page>1 %}<a href="?page={{page-1}}">← Newer</a>{% endif %}
+{% if rows|length>10 %}<a href="?page={{page+1}}">Older →</a>{% endif %}</section>
+{% endblock %}

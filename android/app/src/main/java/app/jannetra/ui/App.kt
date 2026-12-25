@@ -26,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.jannetra.BuildConfig
 import app.jannetra.R
 import app.jannetra.data.Cities
 import app.jannetra.data.UserPrefs
@@ -73,7 +74,21 @@ fun MainShell(p: UserPrefs, vm: AppViewModel) {
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { TopBar(p.alias) { vm.covered.value = true } },
+        topBar = {
+            Column {
+                TopBar(p.alias) { vm.covered.value = true }
+                if (BuildConfig.CLOUD_TEST) {
+                    Text(
+                        stringResource(R.string.cloud_warning),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.errorContainer)
+                            .padding(horizontal = Space.l, vertical = Space.s),
+                    )
+                }
+            }
+        },
         snackbarHost = { SnackbarHost(snack) },
         bottomBar = {
             NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
@@ -114,8 +129,11 @@ private fun TopBar(alias: String, onHide: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.weight(1f))
-            Text(alias, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(alias, style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.weight(1f).padding(horizontal = Space.s),
+                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
             TextButton(onClick = onHide) { Text(stringResource(R.string.hide)) }
         }
     }

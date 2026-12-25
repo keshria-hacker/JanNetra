@@ -1,78 +1,36 @@
 <!doctype html>
 <html lang="en">
-<head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JanNetra Moderation</title>
-<style>
-:root{color-scheme:light dark;--bg:#f4f5f6;--sf:#fff;--ink:#14181c;--mut:#5b6670;--ln:#e0e4e7;--ac:#0f766e;--bad:#b4391c}
-@media (prefers-color-scheme:dark){:root{--bg:#0f1214;--sf:#171b1f;--ink:#e7ebee;--mut:#8d99a3;--ln:#262c32;--ac:#2db3a6;--bad:#f07a5c}}
-*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--ink)}
-header,main{max-width:760px;margin:0 auto;padding:16px}header{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-h1{font-size:19px;margin:0;flex:1}input,textarea,button,select{font:inherit;color:inherit;background:var(--sf);border:1px solid var(--ln);border-radius:8px;padding:8px 10px}
-button{cursor:pointer}button.go{background:var(--ac);color:#fff;border-color:var(--ac)}button.bad{color:var(--bad)}
-article{background:var(--sf);border:1px solid var(--ln);border-radius:10px;padding:14px;margin-bottom:12px}
-h2{font-size:16px;margin:4px 0}.m{color:var(--mut);font-size:13px}.f{color:var(--bad);font-weight:600}
-img{max-width:100%;max-height:320px;border-radius:8px;margin-top:8px;display:block}textarea{width:100%;margin:8px 0}
-.row{display:flex;gap:6px;flex-wrap:wrap}
-</style>
-</head>
-<body>
-<header>
-  <h1>Moderation</h1>
-  <input id="key" type="password" placeholder="Admin key" autocomplete="off">
-  <select id="show"><option value="todo">Needs review</option><option value="all">All open</option><option value="hidden">Hidden</option></select>
-  <button class="go" id="load">Load</button>
-</header>
-<main id="list"><p class="m">Enter your ADMIN_KEY and press Load.</p></main>
-<script>
-const $ = (s) => document.querySelector(s);
-const STATUS = ['In review', 'Verified', 'Sent to authority', 'Action taken'];
-$('#key').value = sessionStorage.getItem('jnKey') || '';
-const headers = () => ({ 'x-admin-key': $('#key').value });
-const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
-async function send(url, body) {
-  const r = await fetch(url, { method: 'POST', headers: { ...headers(), 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
-  if (!r.ok) alert('Failed: ' + r.status); else load();
-}
-function button(label, cls, fn) { const b = el('button', label, cls); b.onclick = fn; return b; }
-async function photo(url, box) {
-  const r = await fetch(url, { headers: headers() });
-  if (!r.ok) return;
-  const img = el('img'); img.alt = 'Evidence photo'; img.src = URL.createObjectURL(await r.blob()); box.append(img);
-}
-function card(x) {
-  const a = el('article');
-  a.append(el('div', `#${x.id} | ${x.city} | ${x.category} | ${x.alias} | ${new Date(x.createdAt).toLocaleString()}`, 'm'));
-  a.append(el('h2', x.title), el('p', x.body));
-  if (x.office || x.amount) a.append(el('div', [x.office, x.amount && '₹' + x.amount].filter(Boolean).join(' | '), 'm'));
-  a.append(el('div', `${STATUS[x.status]} | ${x.confirmations} confirmed | ${x.flags} flags${x.hidden ? ' | HIDDEN' : ''}`, x.flags || x.hidden ? 'f' : 'm'));
-  if (x.evidenceHash) a.append(el('div', 'Fingerprint ' + x.evidenceHash.slice(0, 16), 'm'));
-  const pics = el('div'); a.append(pics); if (x.photoUrl) photo(x.photoUrl, pics);
-  const note = el('textarea'); note.placeholder = 'Official response (shown to everyone)'; note.value = x.officialResponse || ''; a.append(note);
-  const url = `/admin/reports/${x.id}`;
-  const row = el('div', null, 'row');
-  row.append(
-    button('Verify', 'go', () => send(url, { status: 1 })),
-    button('Sent to authority', '', () => send(url, { status: 2 })),
-    button('Action taken', '', () => send(url, { status: 3, officialResponse: note.value })),
-    button('Save response', '', () => send(url, { officialResponse: note.value })),
-    button(x.hidden ? 'Restore' : 'Hide', 'bad', () => send(url, { hidden: x.hidden ? 0 : 1 })),
-    button('Ban author', 'bad', () => confirm('Ban this author and hide all their reports?') && send(`/admin/users/${x.userId}/ban`)));
-  a.append(row);
-  return a;
-}
-async function load() {
-  sessionStorage.setItem('jnKey', $('#key').value);
-  const r = await fetch('/admin/queue', { headers: headers() });
-  const list = $('#list'); list.textContent = '';
-  if (!r.ok) { list.append(el('p', r.status === 403 ? 'Wrong admin key.' : 'Error ' + r.status, 'f')); return; }
-  const mode = $('#show').value;
-  const rows = (await r.json()).filter((x) => mode === 'all' ? !x.hidden : mode === 'hidden' ? x.hidden : !x.reviewed || x.flags > 0);
-  if (!rows.length) list.append(el('p', 'Nothing here.', 'm'));
-  rows.forEach((x) => list.append(card(x)));
-}
-$('#load').onclick = load; $('#show').onchange = load;
-</script>
-</body>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Moderation · JanNetra</title>
+<link rel="stylesheet" href="/admin/style.css">
+<script src="/admin/panel.js" defer></script>
+<header><strong>JanNetra</strong> / Moderation <button hidden id="lock">Lock panel</button></header>
+<main>
+  <form id="login" autocomplete="off">
+    <small>Restricted workspace</small>
+    <h1>Review desk</h1>
+    <p>Use a trusted device. This panel locks after 10 minutes of inactivity.</p>
+    <label for="key">Admin key</label>
+    <input id="key" type="password" autocomplete="off" required maxlength="512">
+    <button class="primary">Open queue →</button>
+  </form>
+  <div hidden id="tools">
+    <h1>Report queue</h1>
+    <div class="row">
+      <label for="show">View</label>
+      <select id="show">
+        <option value="todo">Needs review</option>
+        <option value="flagged">Flagged</option>
+        <option value="visible">Published</option>
+        <option value="hidden">Private &amp; hidden</option>
+        <option value="all">All reports</option>
+      </select>
+      <button id="reload">Refresh</button>
+    </div>
+  </div>
+  <p id="message" role="status"></p>
+  <section id="list" aria-label="Reports"></section>
+  <button hidden id="more">Load older reports</button>
+</main>
 </html>

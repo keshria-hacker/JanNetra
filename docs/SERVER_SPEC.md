@@ -1,6 +1,6 @@
 # JanNetra server: how everyone connects
 
-Everything below is running code in `server/` (`npm test` runs 30 end-to-end checks).
+Run `npm test` in `server/` for the API integration suite.
 Use it to start, then move the same API to Postgres when you grow.
 
 ## 1. The picture
@@ -20,8 +20,9 @@ See START_HERE.md. Settings live in `server/.env` (copy `.env.example`).
 
 | Setting | Meaning | Default |
 |---|---|---|
-| PORT, HOST | Where it listens. Use HOST=127.0.0.1 behind Caddy | 8787, 0.0.0.0 |
+| PORT, HOST | Where it listens. Use HOST=127.0.0.1 behind Caddy | 8787, 127.0.0.1 |
 | JWT_SECRET, ADMIN_KEY | Long random strings. Weak values are refused when NODE_ENV=production | none |
+| REVIEW_FIRST | Hold new reports for explicit publication. Setting 0 enables immediate publication. Existing reports are unchanged. | 1 |
 | TRUST_PROXY | 1 behind Caddy or nginx, so limits see each visitor's address | 0 |
 | SIGNUPS_PER_HOUR | New accounts per IP. Indian mobile networks share IPs, so do not set it too low | 30 |
 | REPORTS_PER_HOUR | Reports per account | 10 |
@@ -33,14 +34,14 @@ See START_HERE.md. Settings live in `server/.env` (copy `.env.example`).
 - First launch: `POST /v1/auth/anonymous`. The server makes a random UUID and a random name. No phone, email or name.
 - Access token lasts 15 minutes. Refresh token rotates on every use and only its hash is stored. The token just used stays valid until the new one is used, so a dropped connection does not lose the account.
 - A banned account gets 403, so the app does not silently create a new one. Reinstalling the app still can; Play Integrity (PROMPTS.md, 6) raises the cost.
-- "New name" changes the name on future posts. Old posts keep the old name, so they cannot be linked.
+- "New name" changes the name on future posts. Android requests a new public alias by default for each report. Author replies use the report alias. Other comments use the account alias. The database still links activity.
 - Delete account removes the user and cascades to reports, comments, flags, alerts and photo files.
 - Server logging is off. Do the same in your reverse proxy (`log { output discard }` in Caddy, `access_log off;` in nginx).
-- Photos: the app re-encodes them, which removes EXIF (GPS, phone model). The server only accepts JPEG, 5 MB max.
+- Photos: the app re-encodes them, which removes EXIF (GPS, phone model). The server accepts JPEG up to 5 MiB and 16 megapixels, then normalizes and re-encodes it. The evidence hash describes the served bytes. Visual details can identify people. Unattached uploads expire after a day, with cleanup in batches every 15 minutes.
 
 Honest limits: your host and anyone watching the network can still see IP addresses, and a person who loses their phone loses
-the account (there is no recovery yet). Do not promise "100% anonymous". Say "we never ask for or store your identity".
-Next steps: Play Integrity check in `/v1/auth/anonymous` (hook is marked in server.js), a 12-word recovery phrase, Keystore-wrapped tokens.
+the account (there is no recovery yet). Do not promise "100% anonymous". Android uses Keystore-backed token encryption and keeps new draft text in memory. Community data is readable by server operators.
+Next steps: Play Integrity check in `/v1/auth/anonymous` (hook is marked in server.js), a 12-word recovery phrase.
 
 ## 4. API (all JSON, `Authorization: Bearer <accessToken>` except auth)
 
@@ -54,18 +55,19 @@ Next steps: Play Integrity check in `/v1/auth/anonymous` (hook is marked in serv
 | DELETE /v1/me | Delete my account and everything I own |
 | GET /v1/reports?city&type&q&sort=new/top&before&limit | Feed. Returns items and nextCursor (a report id, pass it as `before`) |
 | GET /v1/reports/{id} | One report |
-| POST /v1/reports | Create. Needs city, category, whenText, body (20 to 500). Optional office, amount, mediaId, evidenceHash, commentsOpen |
+| POST /v1/reports | Create. Needs city, category, whenText, body (20 to 500). Optional office, amount, mediaId, commentsOpen, freshAlias and per-account requestId (a UUID for idempotent retries) |
 | POST /v1/reports/{id}/confirm | "I saw this too". Once per person. Not on your own report |
 | GET, POST /v1/reports/{id}/comments | List, add (max 300 characters) |
 | POST /v1/reports/{id}/flag | Report abuse. Enough flags from accounts older than a day hide it until a moderator decides |
 | POST /v1/media (multipart "file") | Upload a JPEG. Returns mediaId, sha256 |
-| GET /media/{id}.jpg | The photo (public but unguessable) |
+| GET /media/{id}.jpg | Public for visible reports only. Hidden photos require the admin key. Unattached photos are inaccessible. |
 | GET /v1/alerts | My alerts |
 | GET /v1/stats | Totals, cities, categories, offices |
 | GET /v1/stream | Server-sent events: `report`, `confirm` |
 | GET /admin | Moderation web page |
-| GET /admin/queue | Open, flagged and hidden reports (header `x-admin-key`) |
+| GET /admin/queue | Up to 25 rows by descending ID. Use show=todo, flagged, visible, hidden or all and before=ID. Requires x-admin-key. |
 | POST /admin/reports/{id} {status 0-3, hidden 0/1, officialResponse} | Moderate. Changing status alerts the author |
+| POST /admin/reports/{id}/ban | Ban via report without disclosing the account ID |
 | POST /admin/users/{id}/ban | Ban and hide everything they posted |
 
 Status values: 0 in review, 1 verified, 2 sent to authority, 3 action taken.
@@ -79,11 +81,11 @@ PostGIS later for "near me". Ids are sequential, which reveals volume but not pe
 
 ## 6. Moderation flow
 
-1. New report appears in the feed as "In review". Your team opens `/admin` in a browser and enters the admin key.
-2. Verify: check the evidence, then set status 1. Reject or hide: set hidden 1.
+1. New submissions are held privately by default. Your team opens `/admin` in a browser and enters the admin key.
+2. Review the full text and photo. If safe to publish, select the appropriate status and Publish (hidden 0). Otherwise keep hidden. Saving details alone leaves visibility unchanged.
 3. Forward: send it to the right office (email or portal), then set status 2.
 4. Close: when the office replies, save the reply with `officialResponse` and set status 3.
-5. Flags: a post is hidden once enough older accounts flag it. Review it, then restore or ban. A post you have reviewed is never auto-hidden again.
+5. Flags on unreviewed public reports trigger hiding once enough older accounts flag them. Review it, then restore or ban. A post you have reviewed is never auto-hidden again.
    Confirmations and flags can still be gamed by someone who prepares many accounts in advance. Treat them as hints, not proof.
 6. Anyone named without proof: remove fast. Keep a short log of who decided what and why.
 The built-in page is enough to start. PROMPTS.md, prompt 2 builds a fuller one with separate moderator logins and a decision history.
@@ -110,7 +112,7 @@ and a button in the dashboard that sends a formatted email and records the time.
 6. `sudo cp deploy/jannetra.service /etc/systemd/system/ && sudo systemctl enable --now jannetra`
 7. Put your domain in `deploy/Caddyfile`, copy it to `/etc/caddy/Caddyfile`, `sudo systemctl reload caddy`.
 8. Firewall: open only 22, 80 and 443. Add `deploy/backup.sh` to cron and copy backups to another machine.
-9. Check `https://your-domain/health` shows `{"ok":true}`. Consider limiting `/admin` to your own IP or a VPN.
+9. Check `https://your-domain/health` shows `{"ok":true}`. Restrict `/admin` and all its subpaths to a trusted network with MFA. The example Caddyfile blocks public admin access. Use a secure tunnel to the loopback service for moderation.
 
 ## 10. Before you launch (talk to a lawyer)
 

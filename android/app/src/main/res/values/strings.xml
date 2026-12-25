@@ -48,21 +48,21 @@
     <string name="lbl_amount">Amount asked in rupees (optional)</string>
     <string name="lbl_photo">Photo evidence</string>
     <string name="add_photo">Add a photo</string>
-    <string name="photo_ready">Photo ready. Location data removed.</string>
+    <string name="photo_ready">Photo attached. Check for faces, signs and number plates.</string>
     <string name="photo_failed">Could not read that photo. Try another.</string>
     <string name="lbl_postas">You will post as</string>
     <string name="new_name">New name</string>
     <string name="allow_comments">Allow comments</string>
     <string name="send_report">Send report</string>
-    <string name="hint_what">Officer name or badge, time, amount asked, what you saw</string>
+    <string name="hint_what">Describe what you witnessed in 20–500 characters</string>
     <string name="err_short">Add a few more details, at least one or two sentences.</string>
-    <string name="safe_note">Stay safe. Record from a distance and never confront anyone.</string>
+    <string name="safe_note">Leave out names, addresses and badge numbers. Voice typing may send audio to a speech provider.</string>
     <string name="got_it">Got it</string>
     <string name="similar_found">A similar report already exists: %1$s</string>
     <string name="open_it">Open it and confirm instead</string>
     <string name="speak">Speak instead</string>
     <string name="voice_missing">Voice input is not available on this phone.</string>
-    <string name="sent_ok">Sent. People nearby will review it.</string>
+    <string name="sent_ok">Received. Check Alerts for review updates.</string>
     <string name="explore_cities">Cities</string>
     <string name="explore_types">By type</string>
     <string name="explore_offices">Offices named in reports</string>
@@ -72,8 +72,8 @@
     <string name="stat_confirmed">confirmed</string>
     <string name="stat_level">level</string>
     <string name="alerts_empty">Nothing new.</string>
-    <string name="you_alias">Your anonymous name</string>
-    <string name="alias_note">Not linked to your phone number or name. Change it any time.</string>
+    <string name="you_alias">Your public alias</string>
+    <string name="alias_note">Posts with the same alias are linkable. Changing it affects future posts only. The service can still link your account.</string>
     <string name="level_new">New witness</string>
     <string name="level_trusted">Trusted witness</string>
     <string name="level_note">Confirm 5 reports or post 2 to become a trusted witness.</string>
@@ -108,7 +108,7 @@
     <string name="skip">Skip for now</string>
     <string name="step_of">Step %1$d of %2$d</string>
     <string name="you_are">You are %1$s</string>
-    <string name="onb_promise">This name is random. We never ask for your phone number or real name, and we strip location data from every photo you add.</string>
+    <string name="onb_promise">No phone or email required. The server can link activity to your account. Photos and details can identify you.</string>
     <string name="start">Start</string>
     <string name="filters">Filters</string>
     <string name="filters_n">Filters (%1$d)</string>
@@ -116,7 +116,7 @@
     <string name="type_all">All types</string>
     <string name="clear">Clear</string>
     <string name="offline_banner">No connection. Showing what was loaded earlier.</string>
-    <string name="err_network">No connection. Nothing was lost. Your text is kept as a draft.</string>
+    <string name="err_network">Could not confirm that action. Refresh before retrying.</string>
     <string name="evidence_hash">Evidence fingerprint</string>
     <string name="auto_hide">Hide when I leave the app</string>
     <string name="auto_hide_sub">Covers the app with the notes screen when you switch away.</string>
@@ -126,4 +126,10 @@
     <string name="photo_gone">The photo is no longer on the phone. Please add it again.</string>
     <string name="err_delete">Could not delete. Nothing was removed. Check your connection and try again.</string>
     <string name="preparing_photo">Preparing photo</string>
+    <string name="remove_photo">Remove photo</string>
+    <string name="demo_saved">Saved in this demo only. Nothing was sent.</string>
+    <string name="public_note">The full report and any photo may become public under this alias. Draft text stays in memory and is lost when the app process closes.</string>
+    <string name="fresh_alias">Use a new alias for this report</string>
+    <string name="retry_feed">Try again</string>
+    <string name="cloud_warning">Test server · Data can disappear. Use fictional reports and photos only.</string>
 </resources>

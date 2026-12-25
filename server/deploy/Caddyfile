@@ -1,5 +1,7 @@
 # Replace api.example.com with your domain. Caddy gets the HTTPS certificate by itself.
 api.example.com {
+    @admin path /admin /admin/*
+    respond @admin 404
     reverse_proxy 127.0.0.1:8787
     log {
         output discard

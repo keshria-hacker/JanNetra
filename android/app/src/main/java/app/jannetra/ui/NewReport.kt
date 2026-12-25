@@ -1,5 +1,6 @@
 package app.jannetra.ui
 
+import java.io.File
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -45,31 +46,36 @@ fun NewReportScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit, onSe
     val category = rememberSaveable { mutableStateOf(Categories[0]) }
     val city = rememberSaveable { mutableStateOf(p.home) }
     val whenText = rememberSaveable { mutableStateOf(WhenOptions[0]) }
-    val body = rememberSaveable { mutableStateOf("") }
-    val office = rememberSaveable { mutableStateOf("") }
-    val amount = rememberSaveable { mutableStateOf("") }
-    val allowComments = rememberSaveable { mutableStateOf(true) }
+    val body = vm.draftBody
+    val office = vm.draftOffice
+    val amount = vm.draftAmount
+    val freshAlias = rememberSaveable { mutableStateOf(true) }
+    val allowComments = rememberSaveable { mutableStateOf(false) }
     val photoPath = rememberSaveable { mutableStateOf<String?>(null) }
     val photoHash = rememberSaveable { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
-    var sending by remember { mutableStateOf(false) }
+    val sending by vm.sending
     var photoError by remember { mutableStateOf(false) }
     var tooShort by remember { mutableStateOf(false) }
     var voiceMissing by remember { mutableStateOf(false) }
     var showSafe by rememberSaveable { mutableStateOf(true) }
 
-    // Restore the draft once, and save it a moment after the person stops typing.
-    LaunchedEffect(Unit) { // load first, then start saving, so an empty box never replaces the draft
-        if (body.value.isBlank()) body.value = vm.loadDraft()
-        snapshotFlow { body.value }.debounce(600).collect { vm.saveDraft(it) }
+    fun removePhoto() {
+        val previous = photoPath.value
+        photoPath.value = null
+        photoHash.value = null
+        if (previous != null) scope.launch(Dispatchers.IO) { File(previous).delete() }
     }
 
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
             busy = true
             val c = withContext(Dispatchers.IO) { PhotoCleaner.clean(ctx, uri) }
-            photoPath.value = c?.file?.absolutePath
-            photoHash.value = c?.sha256
+            if (c != null) {
+                removePhoto()
+                photoPath.value = c.file.absolutePath
+                photoHash.value = c.sha256
+            }
             photoError = c == null
             busy = false
         }
@@ -81,6 +87,13 @@ fun NewReportScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit, onSe
         }
     }
 
+    if (sending) {
+        Column(Modifier.fillMaxSize().padding(Space.l)) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+            Text(stringResource(R.string.sending), Modifier.padding(top = Space.m))
+        }
+        return
+    }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding()
             .padding(horizontal = Space.l, vertical = Space.s)
@@ -110,6 +123,7 @@ fun NewReportScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit, onSe
                     vm.awaitingResult = true
                     speak.launch(
                         Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                            .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
                             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                     )
                 } catch (_: ActivityNotFoundException) { voiceMissing = true }
@@ -137,13 +151,16 @@ fun NewReportScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit, onSe
                 vm.awaitingResult = true
                 pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             },
-            enabled = !busy,
+            enabled = !busy && !sending,
         ) { Text(if (busy) stringResource(R.string.preparing_photo) else stringResource(R.string.add_photo)) }
         if (photoPath.value != null) {
             Text(
                 stringResource(R.string.photo_ready), color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp),
             )
+            TextButton(onClick = { removePhoto() }, enabled = !sending && !busy) {
+                Text(stringResource(R.string.remove_photo))
+            }
         }
         if (photoError) Hint(stringResource(R.string.photo_failed))
 
@@ -152,30 +169,28 @@ fun NewReportScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit, onSe
             Switch(checked = allowComments.value, onCheckedChange = { allowComments.value = it })
         }
         SectionLabel(stringResource(R.string.lbl_postas))
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(start = Space.m),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(p.alias, Modifier.weight(1f), color = MaterialTheme.colorScheme.onPrimaryContainer)
-            TextButton(onClick = { vm.rerollAlias() }) { Text(stringResource(R.string.new_name)) }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (freshAlias.value) stringResource(R.string.fresh_alias) else p.alias, Modifier.weight(1f))
+            Switch(checked = freshAlias.value, onCheckedChange = { freshAlias.value = it })
         }
-        Spacer(Modifier.height(Space.xl))
+        Text(stringResource(R.string.public_note), style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(vertical = Space.m))
         Button(
             enabled = !sending && !busy,
             onClick = {
                 val text = body.value.trim()
                 if (text.length < 20) { tooShort = true; return@Button }
-                sending = true
                 vm.create(
                     NewReport(
-                        alias = p.alias, city = city.value, category = category.value, whenText = whenText.value,
+                        alias = p.alias, freshAlias = freshAlias.value, city = city.value, category = category.value, whenText = whenText.value,
                         body = text, office = office.value.trim(), amount = amount.value,
                         photoPath = photoPath.value, evidenceHash = photoHash.value, commentsOpen = allowComments.value,
                     )
                 ) { ok ->
-                    sending = false
                     if (ok) {
                         body.value = ""; office.value = ""; amount.value = ""; photoPath.value = null; photoHash.value = null
+                        freshAlias.value = true
+                        allowComments.value = false
                         onSent()
                     }
                 }
