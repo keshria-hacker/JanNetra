@@ -132,4 +132,9 @@
     <string name="fresh_alias">Use a new alias for this report</string>
     <string name="retry_feed">Try again</string>
     <string name="cloud_warning">Test server · Data can disappear. Use fictional reports and photos only.</string>
+    <string name="update_title">JanNetra %1$s is available</string>
+    <string name="update_notice">Read the release notes on GitHub before installing the new APK.</string>
+    <string name="update_later">Later</string>
+    <string name="view_release">View release</string>
+    <string name="no_browser">No browser available.</string>
 </resources>

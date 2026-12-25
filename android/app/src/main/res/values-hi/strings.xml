@@ -67,4 +67,9 @@
     <string name="fresh_alias">इस रिपोर्ट के लिए नया उपनाम</string>
     <string name="retry_feed">फिर कोशिश करें</string>
     <string name="cloud_warning">परीक्षण सर्वर · डेटा मिट सकता है। केवल काल्पनिक रिपोर्ट और फ़ोटो का उपयोग करें।</string>
+    <string name="update_title">JanNetra %1$s उपलब्ध है</string>
+    <string name="update_notice">नया APK इंस्टॉल करने से पहले GitHub पर बदलाव पढ़ें।</string>
+    <string name="update_later">बाद में</string>
+    <string name="view_release">रिलीज़ देखें</string>
+    <string name="no_browser">ब्राउज़र उपलब्ध नहीं है।</string>
 </resources>

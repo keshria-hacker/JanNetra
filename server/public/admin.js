@@ -137,6 +137,22 @@ function card(report) {
   return box;
 }
 
+async function checkHealth() {
+  if (!key || $('tools').hidden || document.hidden) return;
+  const health = await request('/admin/health');
+  if (!health) {
+    $('health').textContent = 'Health check unavailable';
+    return;
+  }
+  const status = ok => ok ? 'connected' : 'unavailable';
+  $('health').textContent = [
+    health.databaseType + ' ' + status(health.database),
+    health.photoStorage + ' ' + status(health.storage),
+    'Checked ' + new Date(health.checkedAt).toLocaleTimeString(),
+  ].join(' · ');
+}
+setInterval(checkHealth, 60000);
+
 async function load(append = false) {
   if (!append) clearQueue();
   const query = new URLSearchParams({ show: $('show').value });
@@ -150,6 +166,7 @@ async function load(append = false) {
   }
   $('login').hidden = true;
   $('tools').hidden = $('lock').hidden = false;
+  if (!append) checkHealth();
   $('list').append(...rows.map(card));
   $('message').textContent = rows.length ? '' : append ? 'End of queue.' : 'No reports in this view.';
   cursor = rows.at(-1)?.id;

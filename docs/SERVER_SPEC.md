@@ -6,7 +6,7 @@ Use it to start, then move the same API to Postgres when you grow.
 ## 1. The picture
 
     Phone (Android app)  --HTTPS-->  API server  -->  Database (reports, comments, alerts)
-         ^   anonymous account            |      -->  Photo storage (disk now, S3/R2 later)
+         ^   anonymous account            |      -->  Photo storage (local or private Supabase bucket)
          |                                |      -->  Push (FCM topics per city) [phase 2]
          +---- live updates (SSE) --------+
                                           ^
@@ -15,6 +15,8 @@ Use it to start, then move the same API to Postgres when you grow.
 Every phone talks to the same API. That is how all users see the same reports, confirmations and comments.
 
 ## 2. Run it and connect the app
+
+See [Cloud setup](CLOUD.md) for PostgreSQL, photo storage, migrations, health checks and release notices.
 
 See START_HERE.md. Settings live in `server/.env` (copy `.env.example`).
 
@@ -64,6 +66,9 @@ Next steps: Play Integrity check in `/v1/auth/anonymous` (hook is marked in serv
 | GET /v1/alerts | My alerts |
 | GET /v1/stats | Totals, cities, categories, offices |
 | GET /v1/stream | Server-sent events: `report`, `confirm` |
+| GET /health | Public readiness check, HTTP 503 if database or storage is unavailable |
+| GET /v1/release | Public Android version code and GitHub release tag |
+| GET /admin/health | Authenticated database and photo storage status |
 | GET /admin | Moderation web page |
 | GET /admin/queue | Up to 25 rows by descending ID. Use show=todo, flagged, visible, hidden or all and before=ID. Requires x-admin-key. |
 | POST /admin/reports/{id} {status 0-3, hidden 0/1, officialResponse} | Moderate. Changing status alerts the author |

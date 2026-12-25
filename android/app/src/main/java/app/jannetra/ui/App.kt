@@ -70,6 +70,31 @@ fun MainShell(p: UserPrefs, vm: AppViewModel) {
     val ctx = LocalContext.current
     LaunchedEffect(Unit) { vm.events.collect { say(ctx.getString(it)) } }
 
+    val release by vm.updateTag.collectAsStateWithLifecycle()
+    release?.let { tag ->
+        val dismiss = { vm.updateTag.value = null }
+        AlertDialog(
+            onDismissRequest = dismiss,
+            title = { Text(stringResource(R.string.update_title, tag)) },
+            text = { Text(stringResource(R.string.update_notice)) },
+            dismissButton = {
+                TextButton(onClick = dismiss) { Text(stringResource(R.string.update_later)) }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    // The server supplies only a version tag, never an arbitrary download URL.
+                    val url = android.net.Uri.parse("https://github.com/keshria-hacker/JanNetra/releases/tag/$tag")
+                    try {
+                        ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, url))
+                    } catch (_: android.content.ActivityNotFoundException) {
+                        say(ctx.getString(R.string.no_browser))
+                    }
+                    dismiss()
+                }) { Text(stringResource(R.string.view_release)) }
+            },
+        )
+    }
+
     BackHandler(enabled = tab != Dest.Feed) { tab = Dest.Feed }
 
     Scaffold(

@@ -9,6 +9,10 @@ JanNetra is a community project for reporting corruption and following the outco
 
 [Check server health](https://jannetra-test.onrender.com/health) · [Moderator sign-in](https://jannetra-test.onrender.com/admin) · [Setup guide](START_HERE.md) · [API reference](docs/SERVER_SPEC.md)
 
+## Persistent storage and updates
+
+The Android API supports PostgreSQL and private photo storage through Supabase. **Cloud storage needs configuration.** Secure any current SQLite data and uploads before changing Render settings or deploying. See the [migration and recovery guide](docs/CLOUD.md) for the one-time import, automatic schema upgrades, admin health indicators and optional Android release notices.
+
 ## What runs on Render?
 
 The [Render Blueprint](render.yaml) deploys the Node.js API and moderation panel from the `server/` directory on the `development` branch. The Android app runs on your phone. The separate [private web form](#private-web-form) has its own database and deployment.
@@ -58,7 +62,7 @@ The Render test panel uses a shared `ADMIN_KEY`. Authorized maintainers can find
 
 ### Before a public launch
 
-- Move community reports and photos to persistent storage and test backup restoration.
+- Verify the configured database and photo bucket survive a redeploy, then test backup restoration.
 - Restrict moderator access, add individual sign-ins with multi-factor authentication and record moderation decisions.
 - Test on physical devices and slow networks, and arrange independent security and privacy reviews.
 - Define retention periods, corrections, takedown procedures and a contact for reporting abuse.

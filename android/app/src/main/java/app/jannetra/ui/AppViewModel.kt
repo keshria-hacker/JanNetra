@@ -10,6 +10,7 @@ import app.jannetra.BuildConfig
 import app.jannetra.R
 import app.jannetra.data.*
 import app.jannetra.net.ServerReportRepository
+import app.jannetra.net.Net
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -36,6 +37,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val loading: StateFlow<Boolean> = repo.loading
     val offline: StateFlow<Boolean> = repo.offline
     val filter = MutableStateFlow(FeedFilter())
+    val updateTag = MutableStateFlow<String?>(null)
     val covered = MutableStateFlow(false)
     val flagged = MutableStateFlow(emptySet<Long>())
 
@@ -72,6 +74,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     init {
+        if (BuildConfig.API_BASE_URL.isNotBlank()) viewModelScope.launch {
+            try {
+                val release = Net.authApi(BuildConfig.API_BASE_URL).release()
+                if (release.versionCode > BuildConfig.VERSION_CODE &&
+                    release.tag.matches(Regex("v[0-9]+[.][0-9]+[.][0-9]+"))) {
+                    updateTag.value = release.tag
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Older servers and offline sessions still support normal app use.
+            }
+        }
         viewModelScope.launch {
             val legacy = store.draft()
             if (legacy.isNotEmpty()) {
