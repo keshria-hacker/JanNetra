@@ -8,6 +8,15 @@
 
 The Android and Node components share a community feed. The separate private web reporting service has its own setup in README.md. Use fictional reports during development.
 
+## Windows quick start
+
+1. Extract the entire project to a private, writable folder. Double-click **Start-JanNetra.bat** in the project root. Keep it next to the server folder.
+2. If Node.js 22+ or npm is missing, the launcher tries to install Node LTS through WinGet. Follow any Windows prompts. If WinGet is unavailable, install Node LTS from nodejs.org and reopen the launcher.
+3. The first run installs dependencies, creates server/.env with separate random secrets, initializes SQLite and checks the API and moderation queue. Later runs reuse the database and keys. Exact template placeholders in an existing .env are replaced.
+4. The admin panel opens in your browser. Open server/.env in Notepad and copy only the value after ADMIN_KEY= into the sign-in field. Never share this file. Keep the console open and press Ctrl+C to stop.
+
+This starts the community API and moderation panel on loopback only, ignoring HOST and TRUST_PROXY. The default admin address is http://127.0.0.1:8787/admin. If you change PORT, update the Android API URL too. The separate Flask service has its own instructions in README.md.
+
 ## Path A: see the app with sample data (no server)
 1. For sample data, clear the apiBaseUrl value in android/gradle.properties locally or build with `bash gradlew assembleDebug -PapiBaseUrl=`. Install Android Studio from developer.android.com/studio and accept the SDK downloads.
 2. File > Open > choose the **android** folder (not the top folder). Wait for "Gradle sync finished". The first time takes several minutes.
