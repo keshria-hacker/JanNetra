@@ -31,7 +31,12 @@ class ServerReportRepository(ctx: Context, private val baseUrl: String) : Report
     override val loading: StateFlow<Boolean> = _loading.asStateFlow()
     override val offline: StateFlow<Boolean> = _offline.asStateFlow()
 
+    override val hasMore = MutableStateFlow(false)
     private var cursor: Long? = null
+        set(value) {
+            field = value
+            hasMore.value = value != null
+        }
     private val pages = Mutex()
 
     private fun ReportDto.toReport() = Report(
@@ -101,6 +106,8 @@ class ServerReportRepository(ctx: Context, private val baseUrl: String) : Report
 
     private var retry: Pair<NewReport, String>? = null
 
+    override fun forgetRetry() { retry = null }
+
     override suspend fun create(n: NewReport): Boolean {
         val requestId = retry?.takeIf { it.first == n }?.second ?: java.util.UUID.randomUUID().toString()
         retry = n to requestId
@@ -138,6 +145,23 @@ class ServerReportRepository(ctx: Context, private val baseUrl: String) : Report
     }
 
     override suspend fun flag(id: Long): Boolean = call { api.flag(id) } != null
+
+    // Optional endpoints on older servers must not turn a working feed offline.
+    private suspend fun <T> optional(block: suspend () -> T): T? = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
+
+    override suspend fun history() = optional { api.history() }
+    override suspend fun stats() = optional { api.stats() }
+    override suspend fun withdraw(id: Long): Boolean = pages.withLock {
+        if (optional { api.withdraw(id) } == null) return false
+        _reports.update { rows -> rows.filterNot { it.id == id } }
+        true
+    }
 
     override suspend fun deleteMine(): Boolean {
         if (call { api.deleteMyReports() } == null) return false

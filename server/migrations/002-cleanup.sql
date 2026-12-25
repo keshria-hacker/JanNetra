@@ -1,0 +1,3 @@
+CREATE TABLE IF NOT EXISTS photo_cleanup (
+  file TEXT PRIMARY KEY
+);

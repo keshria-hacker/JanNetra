@@ -5,7 +5,7 @@
 <title>Moderation · JanNetra</title>
 <link rel="stylesheet" href="/admin/style.css">
 <script src="/admin/panel.js" defer></script>
-<header><strong>JanNetra</strong> / Moderation <button hidden id="lock">Lock panel</button></header>
+<header><strong>JanNetra</strong><span> / Moderation</span> <button hidden id="lock">Lock panel</button></header>
 <main>
   <form id="login" autocomplete="off">
     <small>Restricted workspace</small>
@@ -17,7 +17,9 @@
   </form>
   <div hidden id="tools">
     <h1>Report queue</h1>
-    <div class="row">
+    <div id="counts" class="row" aria-label="Queue totals"></div>
+    <p id="health" role="status"></p>
+    <div class="row" id="filters">
       <label for="show">View</label>
       <select id="show">
         <option value="todo">Needs review</option>
@@ -26,6 +28,8 @@
         <option value="hidden">Private &amp; hidden</option>
         <option value="all">All reports</option>
       </select>
+      <label for="number">Report #</label>
+      <input id="number" type="text" inputmode="numeric" maxlength="15" pattern="[1-9][0-9]*" placeholder="Any" autocomplete="off">
       <button id="reload">Refresh</button>
     </div>
   </div>

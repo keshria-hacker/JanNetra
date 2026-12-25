@@ -21,6 +21,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
+import coil3.request.CachePolicy
+import coil3.request.ImageRequest
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -38,7 +42,7 @@ import kotlinx.coroutines.withContext
  * Typing speed matters here. The text lives in a MutableState that only the small composables below read,
  * so each keystroke redraws the text box and the counter, not the whole form.
  */
-@OptIn(FlowPreview::class)
+@OptIn(FlowPreview::class, ExperimentalMaterial3Api::class)
 @Composable
 fun NewReportScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit, onSent: () -> Unit) {
     val ctx = LocalContext.current
@@ -59,6 +63,10 @@ fun NewReportScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit, onSe
     var tooShort by remember { mutableStateOf(false) }
     var voiceMissing by remember { mutableStateOf(false) }
     var showSafe by rememberSaveable { mutableStateOf(true) }
+
+    var review by remember { mutableStateOf<NewReport?>(null) }
+    var editingPhoto by rememberSaveable { mutableStateOf(false) }
+    var discard by remember { mutableStateOf(false) }
 
     fun removePhoto() {
         val previous = photoPath.value
@@ -98,6 +106,7 @@ fun NewReportScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit, onSe
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding()
             .padding(horizontal = Space.l, vertical = Space.s)
     ) {
+        ScreenTitle(stringResource(R.string.new_report))
         if (showSafe) {
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(start = Space.m),
@@ -158,6 +167,15 @@ fun NewReportScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit, onSe
                 stringResource(R.string.photo_ready), color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp),
             )
+            OutlinedButton(onClick = { editingPhoto = true }, enabled = !busy) {
+                Text(stringResource(R.string.redact))
+            }
+            if (editingPhoto) MaskEditor(File(photoPath.value!!), onCancel = { editingPhoto = false }) { edited ->
+                removePhoto()
+                photoPath.value = edited.file.absolutePath
+                photoHash.value = edited.sha256
+                editingPhoto = false
+            }
             TextButton(onClick = { removePhoto() }, enabled = !sending && !busy) {
                 Text(stringResource(R.string.remove_photo))
             }
@@ -175,28 +193,80 @@ fun NewReportScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit, onSe
         }
         Text(stringResource(R.string.public_note), style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(vertical = Space.m))
+        if (tooShort) Hint(stringResource(R.string.err_short))
         Button(
             enabled = !sending && !busy,
             onClick = {
                 val text = body.value.trim()
                 if (text.length < 20) { tooShort = true; return@Button }
-                vm.create(
-                    NewReport(
-                        alias = p.alias, freshAlias = freshAlias.value, city = city.value, category = category.value, whenText = whenText.value,
-                        body = text, office = office.value.trim(), amount = amount.value,
-                        photoPath = photoPath.value, evidenceHash = photoHash.value, commentsOpen = allowComments.value,
-                    )
-                ) { ok ->
-                    if (ok) {
-                        body.value = ""; office.value = ""; amount.value = ""; photoPath.value = null; photoHash.value = null
-                        freshAlias.value = true
-                        allowComments.value = false
-                        onSent()
+                review = NewReport(
+                    alias = p.alias, freshAlias = freshAlias.value, city = city.value, category = category.value,
+                    whenText = whenText.value, body = text, office = office.value.trim(), amount = amount.value,
+                    photoPath = photoPath.value, evidenceHash = photoHash.value, commentsOpen = allowComments.value,
+                )
+            },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+        ) { Text(stringResource(R.string.review_report)) }
+        TextButton(onClick = { discard = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.discard_draft))
+        }
+        if (discard) AlertDialog(
+            onDismissRequest = { discard = false },
+            title = { Text(stringResource(R.string.discard_draft)) },
+            text = { Text(stringResource(R.string.discard_note)) },
+            confirmButton = { TextButton(onClick = {
+                removePhoto()
+                vm.discardDraft()
+                freshAlias.value = true
+                allowComments.value = false
+                discard = false
+            }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(onClick = { discard = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+        review?.let { draft ->
+            ModalBottomSheet(onDismissRequest = { review = null },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+                Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(Space.l),
+                    verticalArrangement = Arrangement.spacedBy(Space.m)) {
+                    Text(stringResource(R.string.review_report), style = MaterialTheme.typography.titleLarge)
+                    Text(listOf(draft.city, draft.category, draft.whenText).joinToString("  ·  "),
+                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    Text(draft.body)
+                    if (draft.office.isNotBlank()) Text(stringResource(R.string.office_is, draft.office))
+                    if (draft.amount.isNotBlank()) Text(stringResource(R.string.amount_asked, draft.amount))
+                    draft.photoPath?.let {
+                        val request = remember(it) {
+                            ImageRequest.Builder(ctx).data(File(it)).memoryCachePolicy(CachePolicy.DISABLED)
+                                .diskCachePolicy(CachePolicy.DISABLED).build()
+                        }
+                        AsyncImage(model = request, contentDescription = stringResource(R.string.lbl_photo),
+                            contentScale = ContentScale.Fit, modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp))
+                    }
+                    HorizontalDivider()
+                    Text(if (draft.freshAlias) stringResource(R.string.fresh_alias) else draft.alias,
+                        style = MaterialTheme.typography.labelLarge)
+                    if (PrivacyCheck.containsContact(draft.body + " " + draft.office)) {
+                        Text(stringResource(R.string.possible_contact), color = MaterialTheme.colorScheme.error)
+                    }
+                    Text(stringResource(R.string.review_identity), style = MaterialTheme.typography.bodyMedium)
+                    Button(onClick = {
+                        review = null
+                        vm.create(draft) { ok ->
+                            if (ok) {
+                                photoPath.value = null
+                                photoHash.value = null
+                                freshAlias.value = true
+                                allowComments.value = false
+                                onSent()
+                            }
+                        }
+                    }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.send_report)) }
+                    TextButton(onClick = { review = null }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.edit_draft))
                     }
                 }
-            },
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-        ) { Text(if (sending) stringResource(R.string.sending) else stringResource(R.string.send_report)) }
+            }
+        }
         Spacer(Modifier.height(Space.xl))
     }
 }
@@ -238,7 +308,7 @@ private fun Hint(text: String) {
 }
 
 /** Looks for a similar report 400 ms after the person stops typing, off the main thread. */
-@OptIn(FlowPreview::class)
+@OptIn(FlowPreview::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun DupHint(
     vm: AppViewModel, city: State<String>, category: State<String>, body: State<String>, onOpen: (Long) -> Unit,

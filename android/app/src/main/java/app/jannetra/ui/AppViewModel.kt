@@ -10,6 +10,8 @@ import app.jannetra.BuildConfig
 import app.jannetra.R
 import app.jannetra.data.*
 import app.jannetra.net.ServerReportRepository
+import app.jannetra.net.Net
+import app.jannetra.updates.Updater
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -33,9 +35,31 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val prefs: StateFlow<UserPrefs?> = store.flow.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val reports: StateFlow<List<Report>> = repo.reports
     val alerts: StateFlow<List<String>> = repo.alerts
+    val hasMore = repo.hasMore
+    val historyRevision = MutableStateFlow(0)
+    val withdrawing = MutableStateFlow(false)
+    suspend fun history() = repo.history()
+    suspend fun stats() = repo.stats()
+
+    fun withdraw(id: Long) {
+        if (!withdrawing.compareAndSet(false, true)) return
+        viewModelScope.launch {
+            try {
+                if (repo.withdraw(id)) {
+                    store.edit { this[Keys.saved] = this[Keys.saved].orEmpty() - id.toString() }
+                    historyRevision.update { it + 1 }
+                    events.emit(R.string.withdraw_done)
+                } else events.emit(R.string.err_delete)
+            } finally {
+                withdrawing.value = false
+            }
+        }
+    }
+
     val loading: StateFlow<Boolean> = repo.loading
     val offline: StateFlow<Boolean> = repo.offline
     val filter = MutableStateFlow(FeedFilter())
+    val updater = Updater(app, viewModelScope)
     val covered = MutableStateFlow(false)
     val flagged = MutableStateFlow(emptySet<Long>())
 
@@ -65,6 +89,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val draftAmount = mutableStateOf("")
     val sending = mutableStateOf(false)
 
+    fun discardDraft() {
+        clearDraft()
+        repo.forgetRetry()
+    }
+
     private fun clearDraft() {
         draftBody.value = ""
         draftOffice.value = ""
@@ -72,6 +101,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     init {
+        if (BuildConfig.API_BASE_URL.isNotBlank()) viewModelScope.launch {
+            if (store.flow.first().autoUpdate) {
+                updater.checkAtStartup()
+                return@launch
+            }
+            try {
+                val release = Net.authApi(BuildConfig.API_BASE_URL).release()
+                if (release.versionCode > BuildConfig.VERSION_CODE &&
+                    release.tag.matches(Regex("v[0-9]+[.][0-9]+[.][0-9]+"))) {
+                    updater.suggest(release.tag)
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Older servers and offline sessions still support normal app use.
+            }
+        }
         viewModelScope.launch {
             val legacy = store.draft()
             if (legacy.isNotEmpty()) {
@@ -82,6 +128,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // Remove photos from reports that were never sent, after a day.
         viewModelScope.launch(Dispatchers.IO) {
             val old = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
+            File(app.cacheDir, "updates").listFiles()?.filter { it.lastModified() < old }?.forEach { it.delete() }
             app.cacheDir.listFiles()?.filter { it.name.startsWith("upload_") && it.lastModified() < old }?.forEach { it.delete() }
         }
         // Every install gets a random name. With a server, the server's name wins as soon as we can reach it.
@@ -136,10 +183,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private val confirmationsInFlight = mutableSetOf<Long>()
+
     fun confirm(id: Long) {
+        val report = reports.value.firstOrNull { it.id == id } ?: return
+        if (report.mine || report.confirmedByMe || !confirmationsInFlight.add(id)) return
         viewModelScope.launch {
-            if (repo.confirm(id)) store.edit { this[Keys.confirmed] = (this[Keys.confirmed] ?: emptySet()) + id.toString() }
-            else events.emit(R.string.err_network)
+            try {
+                if (repo.confirm(id)) store.edit { this[Keys.confirmed] = this[Keys.confirmed].orEmpty() + id.toString() }
+                else events.emit(R.string.err_network)
+            } finally {
+                confirmationsInFlight.remove(id)
+            }
         }
     }
 
@@ -186,7 +241,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun deleteMine() { viewModelScope.launch { if (!repo.deleteMine()) events.emit(R.string.err_delete) } }
+    fun deleteMine() {
+        viewModelScope.launch {
+            if (repo.deleteMine()) historyRevision.update { it + 1 }
+            else events.emit(R.string.err_delete)
+        }
+    }
 
     /** The phone is wiped only after the server has confirmed the delete. */
     fun deleteAccount() {

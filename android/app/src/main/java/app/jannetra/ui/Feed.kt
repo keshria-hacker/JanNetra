@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
@@ -35,6 +36,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.jannetra.R
 import app.jannetra.data.*
 import coil3.compose.AsyncImage
+import coil3.request.CachePolicy
+import coil3.request.ImageRequest
 import kotlinx.coroutines.flow.update
 
 // ---------- small shared pieces ----------
@@ -78,7 +81,12 @@ fun Photo(r: Report, height: Dp) {
         contentAlignment = Alignment.BottomStart,
     ) {
         if (r.photoUrl != null) {
-            AsyncImage(model = r.photoUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            val context = LocalContext.current
+            val request = remember(context, r.photoUrl) {
+                ImageRequest.Builder(context).data(r.photoUrl).diskCachePolicy(CachePolicy.DISABLED)
+                    .memoryCachePolicy(CachePolicy.DISABLED).build()
+            }
+            AsyncImage(model = request, contentDescription = stringResource(R.string.lbl_photo), contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         } else {
             Text(
                 stringResource(R.string.photo_note), style = MaterialTheme.typography.labelSmall,
@@ -94,6 +102,8 @@ fun Photo(r: Report, height: Dp) {
 @Composable
 fun FeedScreen(vm: AppViewModel, onOpen: (Long) -> Unit) {
     val items by vm.feed.collectAsStateWithLifecycle()
+    val prefs by vm.prefs.collectAsStateWithLifecycle()
+    val hasMore by vm.hasMore.collectAsStateWithLifecycle()
     val f by vm.filter.collectAsStateWithLifecycle()
     val loading by vm.loading.collectAsStateWithLifecycle()
     val offline by vm.offline.collectAsStateWithLifecycle()
@@ -112,12 +122,24 @@ fun FeedScreen(vm: AppViewModel, onOpen: (Long) -> Unit) {
     PullToRefreshBox(isRefreshing = loading, onRefresh = { vm.refresh() }, modifier = Modifier.fillMaxSize()) {
         LazyColumn(state = listState, contentPadding = PaddingValues(bottom = Space.xl)) {
             item(key = "search", contentType = "search") {
+                Row(Modifier.padding(horizontal = Space.l).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    ScreenTitle(stringResource(R.string.public_feed))
+                    Spacer(Modifier.weight(1f))
+                    if (f != FeedFilter()) TextButton(onClick = { vm.filter.value = FeedFilter() }) {
+                        Text(stringResource(R.string.clear))
+                    }
+                }
                 Row(Modifier.padding(start = Space.l, end = Space.xs, top = Space.xs), verticalAlignment = Alignment.CenterVertically) {
                     TextField(
                         value = f.query,
                         onValueChange = { q -> vm.filter.update { it.copy(query = q) } },
                         placeholder = { Text(stringResource(R.string.search_hint)) },
                         leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                        trailingIcon = if (f.query.isEmpty()) null else {
+                            { IconButton(onClick = { vm.filter.update { it.copy(query = "") } }) {
+                                Icon(Icons.Filled.Close, stringResource(R.string.clear_search))
+                            } }
+                        },
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
                         colors = TextFieldDefaults.colors(
@@ -173,15 +195,20 @@ fun FeedScreen(vm: AppViewModel, onOpen: (Long) -> Unit) {
             }
             if (items.isEmpty() && !loading && !offline) {
                 item(key = "empty", contentType = "empty") {
-                    Text(
-                        stringResource(R.string.empty_feed), color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.fillMaxWidth().padding(Space.xl * 2),
-                    )
+                    if (f == FeedFilter()) EmptyState(stringResource(R.string.empty_public), stringResource(R.string.review_wait))
+                    else {
+                        EmptyState(stringResource(R.string.no_matches))
+                        if (hasMore) TextButton(onClick = vm::loadMore, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.older_reports))
+                        }
+                    }
                 }
             }
             items(items, key = { it.id }, contentType = { "report" }) { r ->
                 ReportRow(
                     r = r,
+                    saved = r.id.toString() in prefs?.saved.orEmpty(),
+                    onSave = { vm.toggle(Keys.saved, r.id.toString()) },
                     onOpen = { onOpen(r.id) },
                     onConfirm = { vm.confirm(r.id) },
                     modifier = Modifier.animateItem(),
@@ -215,43 +242,59 @@ private fun FilterSheet(f: FeedFilter, onChange: ((FeedFilter) -> FeedFilter) ->
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ReportRow(r: Report, onOpen: () -> Unit, onConfirm: () -> Unit, modifier: Modifier = Modifier) {
+fun ReportRow(r: Report, saved: Boolean, onSave: () -> Unit, onOpen: () -> Unit, onConfirm: () -> Unit, modifier: Modifier = Modifier) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
-        Column(Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(horizontal = Space.l, vertical = 14.dp)) {
-            Text(
-                "${r.city} · ${r.category} · ${r.whenText}",
-                style = MaterialTheme.typography.labelMedium, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(r.title, style = MaterialTheme.typography.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(Space.xs))
-            Text(r.body, style = MaterialTheme.typography.bodyMedium, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(horizontal = Space.l, vertical = Space.m)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(r.city + "  /  " + r.category, style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.primary)
+                Text("#" + r.id, style = MaterialTheme.typography.labelMedium, color = muted)
+            }
+            Spacer(Modifier.height(Space.s))
+            Narrative(r, preview = true)
             if (r.hasPhoto) {
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(Space.m))
                 Photo(r, 168.dp)
             }
             Spacer(Modifier.height(Space.m))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                StatusMark(r.status)
-                Spacer(Modifier.width(6.dp))
-                Text(r.status.label(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.width(Space.m))
-                Text(stringResource(R.string.n_comments, r.commentCount), style = MaterialTheme.typography.labelMedium, color = muted)
-                Spacer(Modifier.weight(1f))
-                val pad = PaddingValues(horizontal = Space.m, vertical = 6.dp)
-                if (r.mine) {
-                    Text(stringResource(R.string.your_report, r.confirmations), style = MaterialTheme.typography.labelMedium, color = muted)
-                } else if (r.confirmedByMe) {
-                    FilledTonalButton(onClick = {}, contentPadding = pad) { Text(stringResource(R.string.you_confirmed, r.confirmations)) }
-                } else {
-                    OutlinedButton(onClick = onConfirm, contentPadding = pad) { Text(stringResource(R.string.see_too, r.confirmations)) }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.m), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    StatusMark(r.status)
+                    Spacer(Modifier.width(6.dp))
+                    Text(r.status.label(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                 }
+                Text(r.whenText, style = MaterialTheme.typography.labelMedium, color = muted)
+                if (r.commentsOpen) Text(stringResource(R.string.n_comments, r.commentCount),
+                    style = MaterialTheme.typography.labelMedium, color = muted)
             }
+        }
+        FlowRow(Modifier.padding(horizontal = Space.l).padding(bottom = Space.s),
+            horizontalArrangement = Arrangement.spacedBy(Space.m)) {
+            if (r.mine || r.confirmedByMe) {
+                Text(stringResource(if (r.mine) R.string.your_report else R.string.you_confirmed, r.confirmations),
+                    style = MaterialTheme.typography.labelLarge, color = muted, modifier = Modifier.padding(vertical = 14.dp))
+            } else {
+                OutlinedButton(onClick = onConfirm) { Text(stringResource(R.string.see_too, r.confirmations)) }
+            }
+            FilterChip(selected = saved, onClick = onSave, label = { Text(stringResource(if (saved) R.string.saved else R.string.save)) })
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
+}
+
+@Composable
+private fun Narrative(report: Report, preview: Boolean) {
+    // The server often derives its title from the first 90 characters of the narrative.
+    val derived = report.body.startsWith(report.title)
+    if (!derived) {
+        Text(report.title, style = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.height(Space.xs))
+    }
+    Text(report.body, style = if (derived && preview) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
+        maxLines = if (preview) 4 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
 }
 
 // ---------- helpers ----------
@@ -317,9 +360,7 @@ fun DetailSheet(id: Long, vm: AppViewModel, p: UserPrefs, say: (String) -> Unit,
             item {
                 Text("${report.alias} · ${report.city} · ${report.category} · ${report.whenText}", style = MaterialTheme.typography.labelMedium, color = muted)
                 Spacer(Modifier.height(Space.s))
-                Text(report.title, style = MaterialTheme.typography.titleLarge)
-                Spacer(Modifier.height(Space.s))
-                Text(report.body, style = MaterialTheme.typography.bodyLarge)
+                Narrative(report, preview = false)
                 if (report.hasPhoto) { Spacer(Modifier.height(Space.m)); Photo(report, 220.dp) }
                 report.amount?.let { Text(stringResource(R.string.amount_asked, it), color = muted, modifier = Modifier.padding(top = Space.s)) }
                 report.office?.let { Text(stringResource(R.string.office_is, it), color = muted) }
@@ -396,7 +437,7 @@ fun DetailSheet(id: Long, vm: AppViewModel, p: UserPrefs, say: (String) -> Unit,
                         OutlinedTextField(
                             value = draft, enabled = !posting,
                             onValueChange = { if (it.length <= 300) draft = it },
-                            placeholder = { Text(stringResource(R.string.comment_as, if (report.mine) report.alias else p.alias)) },
+                            placeholder = { Text(if (report.mine) stringResource(R.string.comment_as, report.alias) else stringResource(R.string.thread_reply)) },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                         )

@@ -1,6 +1,8 @@
 package app.jannetra.net
 
 import kotlinx.serialization.Serializable
+import app.jannetra.data.Submission
+import app.jannetra.data.PublicStats
 import okhttp3.MultipartBody
 import retrofit2.http.*
 
@@ -27,7 +29,10 @@ import retrofit2.http.*
     val evidenceHash: String? = null, val commentsOpen: Boolean = true,
 )
 
+@Serializable data class ReleaseDto(val versionCode: Int, val tag: String)
+
 interface Api {
+    @GET("v1/release") suspend fun release(): ReleaseDto
     @POST("v1/auth/anonymous") suspend fun register(): AuthDto
     @POST("v1/auth/refresh") suspend fun refresh(@Body b: RefreshReq): AuthDto
     @GET("v1/reports") suspend fun reports(@Query("before") before: Long? = null, @Query("limit") limit: Int = 20): FeedDto
@@ -39,6 +44,9 @@ interface Api {
     @Multipart @POST("v1/media") suspend fun upload(@Part file: MultipartBody.Part): MediaDto
     @GET("v1/alerts") suspend fun alerts(): List<AlertDto>
     @POST("v1/me/alias") suspend fun newAlias(): AliasDto
+    @GET("v1/stats") suspend fun stats(): PublicStats
+    @GET("v1/me/reports") suspend fun history(): List<Submission>
+    @DELETE("v1/me/reports/{id}") suspend fun withdraw(@Path("id") id: Long)
     @DELETE("v1/me/reports") suspend fun deleteMyReports()
     @DELETE("v1/me") suspend fun deleteMe()
 }

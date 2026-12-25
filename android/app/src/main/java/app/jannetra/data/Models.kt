@@ -1,5 +1,17 @@
 package app.jannetra.data
 
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class Submission(val id: Long, val city: String, val category: String, val status: Int, val hidden: Int, val reviewed: Int)
+
+@Serializable
+data class Tally(val name: String, val n: Int)
+
+@Serializable
+data class PublicStats(val total: Int, val verified: Int, val actionTaken: Int, val cities: List<Tally>,
+    val categories: List<Tally>, val offices: List<Tally>)
+
 enum class Status { InReview, Verified, SentToAuthority, ActionTaken }
 
 val Categories = listOf("Police", "Traffic", "Ration (PDS)", "Government office", "Hospital", "School", "Other")

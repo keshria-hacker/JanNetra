@@ -9,6 +9,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
+import app.jannetra.data.PublicStats
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,15 +50,24 @@ private fun BarRow(label: String, value: Int, max: Int, onClick: (() -> Unit)? =
 @Composable
 fun ExploreScreen(vm: AppViewModel, onCity: (String) -> Unit) {
     val list by vm.reports.collectAsStateWithLifecycle()
-    val cities = remember(list) { list.groupingBy { it.city }.eachCount().toList().sortedByDescending { it.second } }
-    val types = remember(list) { list.groupingBy { it.category }.eachCount().toList().sortedByDescending { it.second } }
-    val offices = remember(list) { list.mapNotNull { it.office }.groupingBy { it }.eachCount().toList().sortedByDescending { it.second } }
+    val stats by produceState<PublicStats?>(null, vm) { value = vm.stats() }
+    val cities = stats?.cities?.map { it.name to it.n } ?: remember(list) { list.groupingBy { it.city }.eachCount().toList().sortedByDescending { it.second } }
+    val types = stats?.categories?.map { it.name to it.n } ?: remember(list) { list.groupingBy { it.category }.eachCount().toList().sortedByDescending { it.second } }
+    val offices = stats?.offices?.map { it.name to it.n } ?: remember(list) { list.mapNotNull { it.office }.groupingBy { it }.eachCount().toList().sortedByDescending { it.second } }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+        ScreenTitle(stringResource(R.string.explore_title))
+        Text(stringResource(if (stats == null) R.string.stats_local else R.string.stats_public),
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(Space.m))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatCell(Modifier.weight(1f), "${list.size}", stringResource(R.string.stat_reports))
-            StatCell(Modifier.weight(1f), "${list.count { it.status != Status.InReview }}", stringResource(R.string.stat_verified))
-            StatCell(Modifier.weight(1f), "${list.count { it.status == Status.ActionTaken }}", stringResource(R.string.stat_action))
+            StatCell(Modifier.weight(1f), "${stats?.total ?: list.size}", stringResource(R.string.stat_reports))
+            StatCell(Modifier.weight(1f), "${stats?.verified ?: list.count { it.status != Status.InReview }}", stringResource(R.string.stat_verified))
+            StatCell(Modifier.weight(1f), "${stats?.actionTaken ?: list.count { it.status == Status.ActionTaken }}", stringResource(R.string.stat_action))
+        }
+        if (cities.isEmpty()) {
+            EmptyState(stringResource(R.string.empty_public), stringResource(R.string.review_wait))
+            return@Column
         }
         SectionLabel(stringResource(R.string.explore_cities))
         cities.forEach { (n, v) -> BarRow(n, v, cities.first().second) { onCity(n) } }
@@ -72,14 +83,22 @@ fun ExploreScreen(vm: AppViewModel, onCity: (String) -> Unit) {
 @Composable
 fun AlertsScreen(vm: AppViewModel) {
     val alerts by vm.alerts.collectAsStateWithLifecycle()
-    if (alerts.isEmpty()) {
-        Text(stringResource(R.string.alerts_empty), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(40.dp))
-        return
-    }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    val loading by vm.loading.collectAsStateWithLifecycle()
+    val offline by vm.offline.collectAsStateWithLifecycle()
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Space.l)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            ScreenTitle(stringResource(R.string.tab_alerts))
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = vm::refresh, enabled = !loading) { Text(stringResource(R.string.refresh_data)) }
+        }
+        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (offline) Text(stringResource(R.string.offline_banner), color = MaterialTheme.colorScheme.error)
+        if (alerts.isEmpty() && !loading && !offline) {
+            EmptyState(stringResource(R.string.alerts_empty), stringResource(R.string.alerts_hint))
+        }
         alerts.forEach { a ->
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Text(a, Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(16.dp))
+            Text(a, Modifier.fillMaxWidth().padding(vertical = Space.l))
         }
     }
 }

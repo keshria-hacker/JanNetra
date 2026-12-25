@@ -13,7 +13,7 @@ import kotlin.math.max
 /**
  * Re-encodes a picked photo so no EXIF data (GPS, phone model, time) survives.
  * Applies the rotation first so the picture is not sideways.
- * Face and number plate blur is NOT done here yet. See README, phase 2.
+ * The optional mask editor works on this local copy before any upload.
  */
 class CleanPhoto(val file: File, val sha256: String)
 
@@ -38,9 +38,36 @@ object PhotoCleaner {
             else -> Unit
         }
         val out = Bitmap.createBitmap(src, 0, 0, src.width, src.height, m, true)
-        val file = File(ctx.cacheDir, "upload_${System.nanoTime()}.jpg")
-        file.outputStream().use { out.compress(Bitmap.CompressFormat.JPEG, 85, it) }
-        val hash = MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
-        CleanPhoto(file, hash)
+        save(ctx, out)
     }.getOrNull()
+
+    fun redact(ctx: Context, file: File, masks: List<Mask>): CleanPhoto? = runCatching {
+        require(masks.isNotEmpty())
+        val image = requireNotNull(BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inMutable = true }))
+        try {
+            val canvas = android.graphics.Canvas(image)
+            val paint = android.graphics.Paint().apply { color = android.graphics.Color.BLACK }
+            masks.forEach { mask ->
+                val (x1, y1, x2, y2) = mask.pixels(image.width, image.height)
+                canvas.drawRect(x1.toFloat(), y1.toFloat(), x2.toFloat(), y2.toFloat(), paint)
+            }
+            save(ctx, image)
+        } finally {
+            image.recycle()
+        }
+    }.getOrNull()
+
+    private fun save(ctx: Context, image: Bitmap): CleanPhoto {
+        val file = File.createTempFile("upload_", ".jpg", ctx.cacheDir)
+        try {
+            val digest = MessageDigest.getInstance("SHA-256")
+            java.security.DigestOutputStream(file.outputStream(), digest).use {
+                check(image.compress(Bitmap.CompressFormat.JPEG, 85, it))
+            }
+            return CleanPhoto(file, digest.digest().joinToString("") { "%02x".format(it) })
+        } catch (e: Exception) {
+            file.delete()
+            throw e
+        }
+    }
 }

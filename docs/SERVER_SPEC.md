@@ -6,7 +6,7 @@ Use it to start, then move the same API to Postgres when you grow.
 ## 1. The picture
 
     Phone (Android app)  --HTTPS-->  API server  -->  Database (reports, comments, alerts)
-         ^   anonymous account            |      -->  Photo storage (disk now, S3/R2 later)
+         ^   anonymous account            |      -->  Photo storage (local or private Supabase bucket)
          |                                |      -->  Push (FCM topics per city) [phase 2]
          +---- live updates (SSE) --------+
                                           ^
@@ -15,6 +15,8 @@ Use it to start, then move the same API to Postgres when you grow.
 Every phone talks to the same API. That is how all users see the same reports, confirmations and comments.
 
 ## 2. Run it and connect the app
+
+See [Cloud setup](CLOUD.md) for PostgreSQL, photo storage, migrations, health checks and release notices.
 
 See START_HERE.md. Settings live in `server/.env` (copy `.env.example`).
 
@@ -34,7 +36,7 @@ See START_HERE.md. Settings live in `server/.env` (copy `.env.example`).
 - First launch: `POST /v1/auth/anonymous`. The server makes a random UUID and a random name. No phone, email or name.
 - Access token lasts 15 minutes. Refresh token rotates on every use and only its hash is stored. The token just used stays valid until the new one is used, so a dropped connection does not lose the account.
 - A banned account gets 403, so the app does not silently create a new one. Reinstalling the app still can; Play Integrity (PROMPTS.md, 6) raises the cost.
-- "New name" changes the name on future posts. Android requests a new public alias by default for each report. Author replies use the report alias. Other comments use the account alias. The database still links activity.
+- "New name" changes the name on future posts. Android requests a new public alias by default for each report. Author replies use the report alias. New replies by other readers use a separate random name in each discussion. Earlier comments can still show an account alias. Public report and comment timestamps are rounded down to the UTC day. The database still links activity.
 - Delete account removes the user and cascades to reports, comments, flags, alerts and photo files.
 - Server logging is off. Do the same in your reverse proxy (`log { output discard }` in Caddy, `access_log off;` in nginx).
 - Photos: the app re-encodes them, which removes EXIF (GPS, phone model). The server accepts JPEG up to 5 MiB and 16 megapixels, then normalizes and re-encodes it. The evidence hash describes the served bytes. Visual details can identify people. Unattached uploads expire after a day, with cleanup in batches every 15 minutes.
@@ -51,6 +53,8 @@ Next steps: Play Integrity check in `/v1/auth/anonymous` (hook is marked in serv
 | POST /v1/auth/refresh {refreshToken} | New tokens (old refresh token stops working) |
 | GET /v1/me | alias, report count, confirmed count, trusted |
 | POST /v1/me/alias | New random name |
+| GET /v1/me/reports | Latest 50 submissions for this account. Returns only id, city, category, status, hidden and reviewed. Hidden and unreviewed means awaiting review. |
+| DELETE /v1/me/reports/{id} | Withdraw one owned submission. Returns 204 on deletion and 404 for absent or unowned IDs. |
 | DELETE /v1/me/reports | Delete all my reports |
 | DELETE /v1/me | Delete my account and everything I own |
 | GET /v1/reports?city&type&q&sort=new/top&before&limit | Feed. Returns items and nextCursor (a report id, pass it as `before`) |
@@ -64,8 +68,12 @@ Next steps: Play Integrity check in `/v1/auth/anonymous` (hook is marked in serv
 | GET /v1/alerts | My alerts |
 | GET /v1/stats | Totals, cities, categories, offices |
 | GET /v1/stream | Server-sent events: `report`, `confirm` |
+| GET /health | Public readiness check, HTTP 503 if database or storage is unavailable |
+| GET /v1/release | Public Android version code and GitHub release tag |
+| GET /admin/health | Authenticated database and photo storage status |
 | GET /admin | Moderation web page |
-| GET /admin/queue | Up to 25 rows by descending ID. Use show=todo, flagged, visible, hidden or all and before=ID. Requires x-admin-key. |
+| GET /admin/counts | Totals for needs review, flagged and published. Requires x-admin-key. |
+| GET /admin/queue | Up to 25 rows by descending ID. Use show=todo, flagged, visible, hidden or all and before=ID. An optional id=ID narrows the selected view. Requires x-admin-key. |
 | POST /admin/reports/{id} {status 0-3, hidden 0/1, officialResponse} | Moderate. Changing status alerts the author |
 | POST /admin/reports/{id}/ban | Ban via report without disclosing the account ID |
 | POST /admin/users/{id}/ban | Ban and hide everything they posted |
