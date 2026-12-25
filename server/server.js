@@ -28,7 +28,8 @@ export async function build(env = process.env) {
   if (env.ADMIN_KEY && env.ADMIN_KEY === env.JWT_SECRET) throw new Error('Use separate admin and token secrets');
   if (env.NODE_ENV === 'production' && env.ADMIN_KEY.trim().length < 24)
     throw new Error('Invalid admin key');
-  const hold = env.REVIEW_FIRST !== '0';
+  const testHost = env.RENDER_TEST === '1';
+  const hold = testHost || env.REVIEW_FIRST !== '0';
   const flagThreshold = Number(env.FLAG_THRESHOLD ?? 5);
   const flagMinAgeMs = Number(env.FLAG_MIN_AGE_HOURS ?? 24) * 3600e3;
   const db = openDb(env.DB_FILE || './jannetra.db');
@@ -36,7 +37,7 @@ export async function build(env = process.env) {
   fs.mkdirSync(uploads, { recursive: true });
   const adminKey = env.ADMIN_KEY?.startsWith('change-me') ? '' : env.ADMIN_KEY;
   // logger is OFF on purpose: no IP addresses or request lines are ever written to disk.
-  const app = Fastify({ logger: false, bodyLimit: 64 * 1024, trustProxy: env.TRUST_PROXY === '1' ? 'loopback' : false });
+  const app = Fastify({ logger: false, bodyLimit: 64 * 1024, trustProxy: testHost ? 1 : env.TRUST_PROXY === '1' ? 'loopback' : false });
   app.addHook('onRequest', async (req, reply) => {
     reply.headers({
       'cache-control': 'no-store', 'referrer-policy': 'no-referrer',
@@ -343,7 +344,10 @@ export async function build(env = process.env) {
     ['/admin/style.css', 'admin.css', 'text/css'],
     ['/admin/panel.js', 'admin.js', 'text/javascript'],
   ]) {
-    const asset = fs.readFileSync(new URL('./public/' + file, import.meta.url));
+    let asset = fs.readFileSync(new URL('./public/' + file, import.meta.url), 'utf8');
+    if (testHost && route === '/admin') {
+      asset = asset.replace('<main>', '<main><p role="alert">Temporary test server. Use fictional data only. Reports and photos may disappear.</p>');
+    }
     app.get(route, async (req, reply) => reply.type(type + '; charset=utf-8')
       .header('content-security-policy', "default-src 'none'; connect-src 'self'; script-src 'self'; style-src 'self'; img-src blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
       .send(asset));
@@ -413,7 +417,10 @@ export async function build(env = process.env) {
     return { ok: true };
   });
 
-  app.get('/health', async () => ({ ok: true }));
+  app.get('/health', async () => {
+    db.prepare('SELECT 1 FROM reports LIMIT 1').get();
+    return testHost ? { ok: true, service: 'jannetra-test' } : { ok: true };
+  });
   app.addHook('preClose', async () => { for (const c of clients) c.end(); });
   app.addHook('onClose', async () => { db.close(); });
   return app;

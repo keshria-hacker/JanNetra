@@ -131,4 +131,5 @@
     <string name="public_note">The full report and any photo may become public under this alias. Draft text stays in memory and is lost when the app process closes.</string>
     <string name="fresh_alias">Use a new alias for this report</string>
     <string name="retry_feed">Try again</string>
+    <string name="cloud_warning">Test server · Data can disappear. Use fictional reports and photos only.</string>
 </resources>

@@ -66,4 +66,5 @@
     <string name="sent_ok">रिपोर्ट मिल गई। समीक्षा की जानकारी सूचनाओं में देखें।</string>
     <string name="fresh_alias">इस रिपोर्ट के लिए नया उपनाम</string>
     <string name="retry_feed">फिर कोशिश करें</string>
+    <string name="cloud_warning">परीक्षण सर्वर · डेटा मिट सकता है। केवल काल्पनिक रिपोर्ट और फ़ोटो का उपयोग करें।</string>
 </resources>

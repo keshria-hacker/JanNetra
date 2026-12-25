@@ -8,6 +8,22 @@
 
 The Android and Node components share a community feed. The separate private web reporting service has its own setup in README.md. Use fictional reports during development.
 
+## Free cloud test for Android
+
+This setup targets the Render Free web service plan. Check the [current limits](https://render.com/docs/free) and confirm the dashboard shows $0 before deploying. If Free is unavailable, stop. Do not enable a paid plan, persistent disk, paid add-ons or billable overages. The service can sleep, hit quotas or lose all accounts, reports and photos on restart or redeploy. The provider can see traffic metadata. Use only fictional data and a small trusted group of testers. This deployment exposes the admin login on the internet with a shared secret and is unsuitable for real reports.
+
+### Project owner
+
+1. In the [Render dashboard](https://dashboard.render.com/), select New → Blueprint. Connect the JanNetra repository, select the **development** branch for the blueprint and choose the root `render.yaml`. Check that the preview creates one **Free** web service. The configuration generates separate admin and JWT secrets.
+2. After deployment, copy the HTTPS **service URL** ending in `.onrender.com`. Visit its `/health` path and confirm the response has `ok` set to true and `service` set to `jannetra-test`. The first request after sleep may be slow.
+3. On Windows, download the development branch and extract it. Install Android Studio with SDK 36 and a JDK 17 or 21. Double-click `Build-Cloud-Test.bat` and paste just the HTTPS service URL. The script checks the server and builds `JanNetra-Cloud-Test.apk` in the project root. On Linux or macOS, from `android/`, run `JANNETRA_TEST_URL=https://YOUR-SERVICE.onrender.com bash gradlew :app:assembleDebug` with your actual lowercase hostname. The APK is under `app/build/outputs/apk/debug/`.
+4. Share that test APK privately. The default emulator build still points to your computer. A cloud test build displays a test warning and installs separately. Rebuild when changing service URLs. Clear the cloud test app's data before switching hosts because stored credentials are bound to the original URL.
+5. Visit `/admin` on your service and use the generated ADMIN_KEY from its Environment settings. Keep both secrets private. Only the public URL belongs in the APK. Remove the test service when finished.
+
+### Testers
+
+Install the cloud test APK, open the app, and allow time for the service to wake. No QR scan, local server or network settings are needed. Try a fictional report on mobile data, publish it from the moderation panel, and refresh the feed on another device. This setup hosts the Android API and admin panel only.
+
 ## Windows quick start
 
 1. Extract the entire project to a private, writable folder. Double-click **Start-JanNetra.bat** in the project root. Keep it next to the server folder.

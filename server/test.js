@@ -147,6 +147,19 @@ assert.equal((await held.inject({method:'POST',url:'/admin/reports/1/ban',header
 assert.equal((await change({ hidden:0 })).statusCode,409);
 assert.equal((await queue('visible')).length,0);
 await held.close();
+const cloud = await build({ DB_FILE: ':memory:', UPLOAD_DIR: dir + '/test-host',
+  RENDER_TEST:'1', REVIEW_FIRST:'0', NODE_ENV:'production',
+  ADMIN_KEY:crypto.randomUUID(), JWT_SECRET:crypto.randomUUID() });
+assert.deepEqual((await cloud.inject('/health')).json(), { ok:true, service:'jannetra-test' });
+assert.match((await cloud.inject('/admin')).body, /Temporary test server/);
+assert.equal((await cloud.inject('/admin/queue')).statusCode, 403);
+const tester = (await cloud.inject({method:'POST',url:'/v1/auth/anonymous'})).json();
+const submission = await cloud.inject({method:'POST',url:'/v1/reports',headers:asUser(tester),
+  payload:{city:'Delhi',category:'Police',whenText:'Today',body}});
+assert.equal(submission.statusCode,201);
+assert.deepEqual((await cloud.inject({url:'/v1/reports',headers:asUser(tester)})).json().items,[]);
+await cloud.close();
+ok('cloud test health, moderation gate and private defaults');
 ok('review-first visibility, minimized queue, validation and ban');
 
 await app.close(); console.log('\nall server tests passed');

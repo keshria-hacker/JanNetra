@@ -26,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.jannetra.BuildConfig
 import app.jannetra.R
 import app.jannetra.data.Cities
 import app.jannetra.data.UserPrefs
@@ -73,7 +74,21 @@ fun MainShell(p: UserPrefs, vm: AppViewModel) {
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { TopBar(p.alias) { vm.covered.value = true } },
+        topBar = {
+            Column {
+                TopBar(p.alias) { vm.covered.value = true }
+                if (BuildConfig.CLOUD_TEST) {
+                    Text(
+                        stringResource(R.string.cloud_warning),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.errorContainer)
+                            .padding(horizontal = Space.l, vertical = Space.s),
+                    )
+                }
+            }
+        },
         snackbarHost = { SnackbarHost(snack) },
         bottomBar = {
             NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {

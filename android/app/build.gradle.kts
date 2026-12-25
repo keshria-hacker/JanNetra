@@ -11,18 +11,29 @@ kotlin {
     compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
 }
 
+// A separate test install keeps cloud credentials out of local emulator sessions.
+val testUrl = providers.environmentVariable("JANNETRA_TEST_URL").orNull?.trim()?.trimEnd('/')
+if (testUrl != null) {
+    require(Regex("https://[a-z0-9][a-z0-9-]*[.]onrender[.]com").matches(testUrl)) {
+        "JANNETRA_TEST_URL must be your HTTPS onrender.com origin without a path"
+    }
+}
+val apiUrl = testUrl ?: providers.gradleProperty("apiBaseUrl").getOrElse("")
+
 android {
     namespace = "app.jannetra"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "app.jannetra"
+        applicationId = if (testUrl == null) "app.jannetra" else "app.jannetra.cloudtest"
+        buildConfigField("boolean", "CLOUD_TEST", (testUrl != null).toString())
+        manifestPlaceholders["allowLocalHttp"] = (testUrl == null).toString()
         minSdk = 26
         targetSdk = 36
         versionCode = 1
         versionName = "0.2.0"
         // Leave blank to run on built-in sample data. Example: -PapiBaseUrl=http://10.0.2.2:8787/
-        buildConfigField("String", "API_BASE_URL", "\"${providers.gradleProperty("apiBaseUrl").getOrElse("")}\"")
+        buildConfigField("String", "API_BASE_URL", "\"$apiUrl\"")
     }
     buildTypes {
         release {

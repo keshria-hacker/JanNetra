@@ -7,6 +7,8 @@ JanNetra has two separate reporting paths. They have different databases and pri
 | Android community app | Moderators can read the entire report and photo. Publishing makes both publicly visible. | [Android and Node setup](START_HERE.md) |
 | Private web form | The server sees plaintext during submission. Reviewers decrypt the stored report offline. Only a separate summary is published. | Follow the instructions below. |
 
+[Set up a free, temporary Android test server](START_HERE.md#free-cloud-test-for-android) · Fictional data only.
+
 ## Community app and moderation
 
 The Android app uses a pseudonymous account. A new alias per report is selected by default, and comments start off. Anyone with database access can link activity and read community reports. The moderation queue omits stable account IDs and aliases. A ban can still reveal links between posts through their disappearance. Never promise anonymity.

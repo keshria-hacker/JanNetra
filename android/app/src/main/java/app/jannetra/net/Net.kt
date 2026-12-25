@@ -1,6 +1,7 @@
 package app.jannetra.net
 
 import android.content.Context
+import app.jannetra.BuildConfig
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import okhttp3.Interceptor
@@ -23,14 +24,17 @@ object Net {
             .addConverterFactory(json.asConverterFactory("application/json; charset=UTF-8".toMediaType()))
             .build()
 
-    fun authApi(baseUrl: String): Api = retrofit(baseUrl, OkHttpClient.Builder().followRedirects(false).build()).create(Api::class.java)
+    // A free service can take a minute to wake up after an idle period.
+    private fun client(timeout: Long) = OkHttpClient.Builder()
+        .followRedirects(false)
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(if (BuildConfig.CLOUD_TEST) 100L else timeout, TimeUnit.SECONDS)
+
+    fun authApi(baseUrl: String): Api = retrofit(baseUrl, client(10).build()).create(Api::class.java)
 
     fun api(baseUrl: String, session: Session): Api {
-        val client = OkHttpClient.Builder()
-            .followRedirects(false)
+        val client = client(30)
             .addInterceptor(AuthInterceptor(session))
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
             .build()
         return retrofit(baseUrl, client).create(Api::class.java)
     }
