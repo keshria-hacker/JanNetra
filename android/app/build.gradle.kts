@@ -12,13 +12,16 @@ kotlin {
 }
 
 // A separate test install keeps cloud credentials out of local emulator sessions.
-val testUrl = providers.environmentVariable("JANNETRA_TEST_URL").orNull?.trim()?.trimEnd('/')
+val configuredUrl = providers.gradleProperty("apiBaseUrl").getOrElse("").trim()
+val testUrl = (providers.environmentVariable("JANNETRA_TEST_URL").orNull
+    ?: configuredUrl.takeIf { it.trimEnd('/').endsWith(".onrender.com") })
+    ?.trim()?.trimEnd('/')
 if (testUrl != null) {
     require(Regex("https://[a-z0-9][a-z0-9-]*[.]onrender[.]com").matches(testUrl)) {
         "JANNETRA_TEST_URL must be your HTTPS onrender.com origin without a path"
     }
 }
-val apiUrl = testUrl ?: providers.gradleProperty("apiBaseUrl").getOrElse("")
+val apiUrl = testUrl ?: configuredUrl
 
 android {
     namespace = "app.jannetra"
