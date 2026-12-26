@@ -2,10 +2,8 @@ package app.jannetra.net
 
 import android.content.Context
 import app.jannetra.data.*
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
@@ -18,18 +16,20 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
-class ServerReportRepository(ctx: Context, private val baseUrl: String) : ReportRepository {
-    private val session = Session(ctx, baseUrl)
-    private val api: Api = Net.api(baseUrl, session)
+internal class ServerReportRepository(
+    private val session: Session,
+    private val baseUrl: String,
+    private val api: Api = Net.api(baseUrl, session),
+) : ReportRepository {
+    constructor(ctx: Context, baseUrl: String) : this(Session(ctx, baseUrl), baseUrl)
 
     private val _reports = MutableStateFlow<List<Report>>(emptyList())
     private val _alerts = MutableStateFlow<List<String>>(emptyList())
-    private val _loading = MutableStateFlow(false)
-    private val _offline = MutableStateFlow(false)
-    override val reports: StateFlow<List<Report>> = _reports.asStateFlow()
-    override val alerts: StateFlow<List<String>> = _alerts.asStateFlow()
-    override val loading: StateFlow<Boolean> = _loading.asStateFlow()
-    override val offline: StateFlow<Boolean> = _offline.asStateFlow()
+    private val _sync = MutableStateFlow(SyncStatus())
+    override val reports = _reports.asStateFlow()
+    override val alerts = _alerts.asStateFlow()
+    override val sync = _sync.asStateFlow()
+    override val sessionExpired = session.expired
 
     override val hasMore = MutableStateFlow(false)
     private var cursor: Long? = null
@@ -38,6 +38,7 @@ class ServerReportRepository(ctx: Context, private val baseUrl: String) : Report
             hasMore.value = value != null
         }
     private val pages = Mutex()
+    private val refreshLock = Mutex()
 
     private fun ReportDto.toReport() = Report(
         id = id, alias = alias, city = city, category = category, whenText = whenText, title = title, body = body,
@@ -48,38 +49,38 @@ class ServerReportRepository(ctx: Context, private val baseUrl: String) : Report
         confirmedByMe = confirmedByMe, createdAt = createdAt,
     )
 
-    /** Runs a call. Returns null if it failed, and remembers whether the phone is offline. */
-    private suspend fun <T> call(block: suspend () -> T): T? = try {
-        val r = withContext(Dispatchers.IO) { block() }
-        _offline.value = false
-        r
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) { // no network, server error, or a reply that is not our API
-        _offline.value = true; null
-    }
+    private suspend fun <T> call(block: suspend () -> T): T? = request(block).value
 
     private fun patch(id: Long, f: (Report) -> Report) = _reports.update { l -> l.map { if (it.id == id) f(it) else it } }
 
     override suspend fun refresh() {
-        if (!_loading.compareAndSet(false, true)) return
+        if (!refreshLock.tryLock()) return
         try {
+            _sync.update { it.copy(refreshing = true) }
+            // A cold launch needs one sign-up, even if the first request fails. Do not
+            // make feed and alerts independently wait through the same sign-up timeout.
+            val access = request { withContext(Dispatchers.IO) { session.token() } }
+            if (access.issue != null) {
+                _sync.update { it.completed(access.issue, access.issue, System.currentTimeMillis()) }
+                return
+            }
             pages.withLock {
                 coroutineScope {
-                    val alerts = async { call { api.alerts() } }
-                    val page = call { api.reports() }
-                    val notices = alerts.await()
-                    _offline.value = page == null || notices == null
-                    if (notices != null) _alerts.value = notices.map { it.text }
-                    if (page != null) {
+                    val alerts = async { request { api.alerts() } }
+                    val feed = request { api.reports() }
+                    feed.value?.let { page ->
                         val loaded = _reports.value.associate { it.id to it.comments }
                         _reports.value = page.items.map { it.toReport().copy(comments = loaded[it.id].orEmpty()) }
                         cursor = page.nextCursor
                     }
+                    val notices = alerts.await()
+                    notices.value?.let { list -> _alerts.value = list.map { it.text } }
+                    _sync.update { it.completed(feed.issue, notices.issue, System.currentTimeMillis()) }
                 }
             }
         } finally {
-            _loading.value = false
+            _sync.update { it.copy(refreshing = false) }
+            refreshLock.unlock()
         }
     }
 
@@ -104,31 +105,37 @@ class ServerReportRepository(ctx: Context, private val baseUrl: String) : Report
         }
     }
 
-    private var retry: Pair<NewReport, String>? = null
+    // Keep the acknowledgement in memory only. An interrupted report POST can be retried
+    // with the same request ID and uploaded photo instead of transmitting the image again.
+    private data class Attempt(val draft: NewReport, val id: String, var mediaId: String? = null)
+    private var retry: Attempt? = null
 
     override fun forgetRetry() { retry = null }
 
-    override suspend fun create(n: NewReport): Boolean {
-        val requestId = retry?.takeIf { it.first == n }?.second ?: java.util.UUID.randomUUID().toString()
-        retry = n to requestId
-        call {
-            val mediaId = n.photoPath?.let { path ->
-                val part = MultipartBody.Part.createFormData("file", "photo.jpg", File(path).asRequestBody("image/jpeg".toMediaType()))
-                api.upload(part).mediaId
+    override suspend fun create(n: NewReport): SubmissionResult {
+        val attempt = retry?.takeIf { it.draft == n }
+            ?: Attempt(n, java.util.UUID.randomUUID().toString()).also { retry = it }
+        val result = request {
+            if (n.photoPath != null && attempt.mediaId == null) {
+                val file = File(n.photoPath).asRequestBody("image/jpeg".toMediaType())
+                attempt.mediaId = api.upload(MultipartBody.Part.createFormData("file", "photo.jpg", file)).mediaId
             }
             api.create(
                 CreateReq(
-                    requestId = requestId, freshAlias = n.freshAlias,
+                    requestId = attempt.id, freshAlias = n.freshAlias,
                     city = n.city, category = n.category, whenText = n.whenText, body = n.body,
                     office = n.office.ifBlank { null }, amount = n.amount.ifBlank { null },
-                    mediaId = mediaId, evidenceHash = n.evidenceHash, commentsOpen = n.commentsOpen,
+                    mediaId = attempt.mediaId, evidenceHash = n.evidenceHash, commentsOpen = n.commentsOpen,
                 )
             )
-        } ?: return false
-        retry = null
-        // Pending submissions must never appear as public feed entries.
-        refresh()
-        return true
+        }
+        result.value?.let {
+            retry = null
+            return SubmissionResult.Received(it.id)
+        }
+        // An unused upload may have expired on the server. Keep the idempotency key.
+        if (result.issue == RequestIssue.Rejected) attempt.mediaId = null
+        return SubmissionResult.Failed(requireNotNull(result.issue))
     }
 
     override suspend fun confirm(id: Long): Boolean {
@@ -146,40 +153,46 @@ class ServerReportRepository(ctx: Context, private val baseUrl: String) : Report
 
     override suspend fun flag(id: Long): Boolean = call { api.flag(id) } != null
 
-    // Optional endpoints on older servers must not turn a working feed offline.
-    private suspend fun <T> optional(block: suspend () -> T): T? = try {
-        block()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        null
-    }
-
-    override suspend fun history() = optional { api.history() }
-    override suspend fun stats() = optional { api.stats() }
+    override suspend fun history() = call { api.history() }
+    override suspend fun stats() = call { api.stats() }
     override suspend fun withdraw(id: Long): Boolean = pages.withLock {
-        if (optional { api.withdraw(id) } == null) return false
+        if (call { api.withdraw(id) } == null) return false
         _reports.update { rows -> rows.filterNot { it.id == id } }
         true
     }
 
-    override suspend fun deleteMine(): Boolean {
+    override suspend fun deleteMine(): Boolean = pages.withLock {
         if (call { api.deleteMyReports() } == null) return false
         _reports.update { l -> l.filterNot { it.mine } }
-        return true
+        true
     }
 
     override suspend fun deleteAccount(): Boolean {
         if (call { api.deleteMe() } == null) return false
+        return retire(onlyIfExpired = false)
+    }
+
+    override suspend fun retrySession() {
+        withContext(Dispatchers.IO) { session.retry() }
+        refresh()
+    }
+
+    override suspend fun abandonExpiredSession() = retire(onlyIfExpired = true)
+
+    private suspend fun retire(onlyIfExpired: Boolean): Boolean {
+        if (call { withContext(Dispatchers.IO) { session.retire(onlyIfExpired) } } != true) return false
         retry = null
-        session.clear()
         _reports.value = emptyList()
         _alerts.value = emptyList()
         cursor = null
         return true
     }
 
-    override suspend fun alias(): String? = call { session.token(); session.alias() }
+    override suspend fun alias(): String? = withContext(Dispatchers.IO) { session.alias() }
 
-    override suspend fun newAlias(): String? = call { api.newAlias().alias }?.also { session.setAlias(it) }
+    override suspend fun newAlias(): String? = call {
+        val alias = api.newAlias().alias
+        withContext(Dispatchers.IO) { session.setAlias(alias) }
+        alias
+    }
 }

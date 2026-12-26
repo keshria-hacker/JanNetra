@@ -83,17 +83,19 @@ fun ExploreScreen(vm: AppViewModel, onCity: (String) -> Unit) {
 @Composable
 fun AlertsScreen(vm: AppViewModel) {
     val alerts by vm.alerts.collectAsStateWithLifecycle()
-    val loading by vm.loading.collectAsStateWithLifecycle()
-    val offline by vm.offline.collectAsStateWithLifecycle()
+    val status by vm.sync.collectAsStateWithLifecycle()
+    val loading = status.refreshing
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Space.l)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             ScreenTitle(stringResource(R.string.tab_alerts))
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = vm::refresh, enabled = !loading) { Text(stringResource(R.string.refresh_data)) }
+            if (status.alertsIssue == null) {
+                TextButton(onClick = vm::refresh, enabled = !loading) { Text(stringResource(R.string.refresh_data)) }
+            }
         }
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (offline) Text(stringResource(R.string.offline_banner), color = MaterialTheme.colorScheme.error)
-        if (alerts.isEmpty() && !loading && !offline) {
+        SyncNotice(loading, status.alertsIssue, vm::refresh)
+        if (alerts.isEmpty() && !loading && status.alertsIssue == null) {
             EmptyState(stringResource(R.string.alerts_empty), stringResource(R.string.alerts_hint))
         }
         alerts.forEach { a ->

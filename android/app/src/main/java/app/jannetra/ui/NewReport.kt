@@ -28,6 +28,7 @@ import coil3.request.ImageRequest
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.jannetra.R
 import app.jannetra.data.*
 import kotlinx.coroutines.Dispatchers
@@ -44,7 +45,7 @@ import kotlinx.coroutines.withContext
  */
 @OptIn(FlowPreview::class, ExperimentalMaterial3Api::class)
 @Composable
-fun NewReportScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit, onSent: () -> Unit) {
+fun NewReportScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val category = rememberSaveable { mutableStateOf(Categories[0]) }
@@ -53,10 +54,11 @@ fun NewReportScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit, onSe
     val body = vm.draftBody
     val office = vm.draftOffice
     val amount = vm.draftAmount
-    val freshAlias = rememberSaveable { mutableStateOf(true) }
-    val allowComments = rememberSaveable { mutableStateOf(false) }
-    val photoPath = rememberSaveable { mutableStateOf<String?>(null) }
-    val photoHash = rememberSaveable { mutableStateOf<String?>(null) }
+    val freshAlias = vm.freshAlias
+    val allowComments = vm.allowComments
+    val photoPath = vm.photoPath
+    val photoHash = vm.photoHash
+    val issue by vm.submissionIssue.collectAsStateWithLifecycle()
     var busy by remember { mutableStateOf(false) }
     val sending by vm.sending
     var photoError by remember { mutableStateOf(false) }
@@ -93,6 +95,17 @@ fun NewReportScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit, onSe
             val said = res.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
             if (said != null) body.value = (body.value + " " + said).trim().take(500)
         }
+    }
+
+    issue?.let { problem ->
+        AlertDialog(
+            onDismissRequest = { vm.submissionIssue.value = null },
+            title = { Text(stringResource(R.string.unconfirmed)) },
+            text = { Text(problem.explanation() + "\n\n" + stringResource(R.string.unsent_draft)) },
+            confirmButton = {
+                TextButton(onClick = { vm.submissionIssue.value = null }) { Text(stringResource(R.string.edit_draft)) }
+            }
+        )
     }
 
     if (sending) {
@@ -215,10 +228,7 @@ fun NewReportScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit, onSe
             title = { Text(stringResource(R.string.discard_draft)) },
             text = { Text(stringResource(R.string.discard_note)) },
             confirmButton = { TextButton(onClick = {
-                removePhoto()
                 vm.discardDraft()
-                freshAlias.value = true
-                allowComments.value = false
                 discard = false
             }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) } },
             dismissButton = { TextButton(onClick = { discard = false }) { Text(stringResource(R.string.cancel)) } },
@@ -251,15 +261,7 @@ fun NewReportScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit, onSe
                     Text(stringResource(R.string.review_identity), style = MaterialTheme.typography.bodyMedium)
                     Button(onClick = {
                         review = null
-                        vm.create(draft) { ok ->
-                            if (ok) {
-                                photoPath.value = null
-                                photoHash.value = null
-                                freshAlias.value = true
-                                allowComments.value = false
-                                onSent()
-                            }
-                        }
+                        vm.create(draft)
                     }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.send_report)) }
                     TextButton(onClick = { review = null }, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.edit_draft))

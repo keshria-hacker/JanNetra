@@ -65,22 +65,14 @@ Your own phone: Settings > About phone > tap "Build number" 7 times. Then Develo
 
 Plain http works only in debug builds. A release build needs an https server (docs/SERVER_SPEC.md, section 9).
 
-## Path C: get an APK without installing Android Studio
-1. Create a **private** repository on GitHub.
-2. Upload the whole folder, including the hidden `.github` folder. With git:
+## Path C · Download a test APK from GitHub
 
-       git init
-       git add .
-       git update-index --chmod=+x android/gradlew
-       git commit -m "JanNetra"
-       git branch -M main
-       git remote add origin https://github.com/YOUR_NAME/jannetra.git
-       git push -u origin main
+1. Sign in to GitHub on your phone and follow the [Android installation steps](README.md#install-on-your-phone). The download link opens the APK directly.
+2. If the link has expired, open **Actions**, choose a successful build and select **JanNetra-Android-Test.apk** under **Artifacts**. Older builds may contain `app-debug.apk` inside a ZIP.
+3. Open the APK in Downloads and confirm the installation in Android. If a signing conflict blocks an update, keep the existing installation. Uninstalling can permanently remove your account credentials.
+4. In **You → Server connection**, check that the host matches `apiBaseUrl` in [gradle.properties](android/gradle.properties). The default test build connects to Render.
 
-3. Open the repository's **Actions** tab. When the "android" job is green, download `jannetra-debug-apk` at the bottom of the run.
-4. Unzip, send `app-debug.apk` to your phone, open it and allow installing from that source.
-
-This APK uses sample data unless `apiBaseUrl` (an https address) is set in gradle.properties before you push.
+The workflow runs unit tests and verifies the APK signature before uploading. Its build summary includes the SHA-256 checksum. GitHub Actions builds use temporary debug signing keys. See the [release guide](docs/CLOUD.md#notify-android-testers-of-an-update) before distributing a permanent build.
 
 ## Command line build (if you have the Android SDK and JDK 17)
     cd android
