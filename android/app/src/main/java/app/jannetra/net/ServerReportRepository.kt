@@ -43,7 +43,7 @@ internal class ServerReportRepository(
     private fun ReportDto.toReport() = Report(
         id = id, alias = alias, city = city, category = category, whenText = whenText, title = title, body = body,
         status = Status.entries[status.coerceIn(0, 3)], confirmations = confirmations, comments = emptyList(),
-        office = office, amount = amount, hasPhoto = photoUrl != null, mine = mine, commentsOpen = commentsOpen,
+        office = office, amount = reportedAmount ?: amount, hasPhoto = photoUrl != null, mine = mine, commentsOpen = commentsOpen,
         officialResponse = officialResponse, commentCount = commentCount,
         photoUrl = photoUrl?.let { baseUrl.trimEnd('/') + it }, evidenceHash = evidenceHash,
         confirmedByMe = confirmedByMe, createdAt = createdAt,

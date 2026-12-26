@@ -142,9 +142,32 @@ fun NewReportScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit) {
                 TextButton(onClick = { showSafe = false }) { Text(stringResource(R.string.got_it)) }
             }
         }
-        Pick(R.string.lbl_kind, Categories, category)
+        val catalog by vm.places.collectAsStateWithLifecycle()
+        LaunchedEffect(Unit) { vm.loadPlaces() }
+        Pick(R.string.lbl_kind, catalog?.categories ?: Categories, category)
         SectionLabel(stringResource(R.string.lbl_where))
-        ChipGroup(Cities, city.value) { vm.draftCity.value = it }
+        var newArea by remember { mutableStateOf<String?>(null) }
+        val badAmount = wholeAmount(amount.value) == null
+        fun changeArea(selected: String) {
+            vm.draftCity.value = selected
+            vm.draftCurrency.value = null
+            amount.value = ""
+            newArea = null
+        }
+        PlacePicker(vm, city.value) { selected ->
+            if (selected != city.value) {
+                if (amount.value.isEmpty()) changeArea(selected) else newArea = selected
+            }
+        }
+        newArea?.let { selected ->
+            AlertDialog(onDismissRequest = { newArea = null },
+                title = { Text(stringResource(R.string.change_area)) },
+                text = { Text(stringResource(R.string.area_change)) },
+                confirmButton = {
+                    TextButton(onClick = { changeArea(selected) }) { Text(stringResource(R.string.change_area)) }
+                },
+                dismissButton = { TextButton(onClick = { newArea = null }) { Text(stringResource(R.string.cancel)) } })
+        }
 
         SectionLabel(stringResource(R.string.lbl_what))
         BodyField(body, tooShort) { tooShort = false }
@@ -181,15 +204,29 @@ fun NewReportScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit) {
         SectionLabel(stringResource(R.string.lbl_office))
         TextFieldBox(office, 80)
         ContactTools(office.value) { office.value = it }
-        Pick(R.string.lbl_when, WhenOptions, whenText)
-        SectionLabel(stringResource(R.string.lbl_amount))
+        Pick(R.string.lbl_when, catalog?.whenOptions ?: WhenOptions, whenText)
+        val international = city.value == NO_PLACE || regionCode(city.value) != null
+        val codes = catalog?.currencies.orEmpty()
+        val currency = vm.draftCurrency.value ?: remember(city.value, codes) { suggestedCurrency(city.value, codes) }
+        SectionLabel(stringResource(if (international) R.string.global_amount else R.string.lbl_amount))
+        if (international) {
+            CurrencyPicker(codes, currency) { vm.draftCurrency.value = it }
+            if (catalog == null) TextButton(onClick = vm::loadPlaces) { Text(stringResource(R.string.retry_places)) }
+        }
         OutlinedTextField(
             value = amount.value,
-            onValueChange = { amount.value = it.filter(Char::isDigit).take(9) },
+            onValueChange = { input ->
+                amount.value = wholeAmount(input) ?: input.take(32)
+            },
+            isError = badAmount,
+            enabled = !international || currency != null,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
+
+        if (badAmount) Hint(stringResource(R.string.invalid_amount))
+        if (international && currency == null && catalog != null) Hint(stringResource(R.string.select_currency))
 
         SectionLabel(stringResource(R.string.lbl_photo))
         OutlinedButton(
@@ -232,13 +269,14 @@ fun NewReportScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit) {
             modifier = Modifier.padding(vertical = Space.m))
         if (tooShort) Hint(stringResource(R.string.err_short))
         Button(
-            enabled = !sending && !busy,
+            enabled = !sending && !busy && !badAmount,
             onClick = {
                 val text = body.value.trim()
                 if (text.length < 20) { tooShort = true; return@Button }
                 review = NewReport(
                     alias = p.alias, freshAlias = freshAlias.value, city = city.value, category = category.value,
-                    whenText = whenText.value, body = text, office = office.value.trim(), amount = amount.value,
+                    whenText = whenText.value, body = text, office = office.value.trim(),
+                    amount = amountForReport(city.value, amount.value, currency) ?: return@Button,
                     photoPath = photoPath.value, evidenceHash = photoHash.value, commentsOpen = allowComments.value,
                 )
             },
@@ -270,7 +308,7 @@ fun NewReportScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit) {
                         style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     Text(draft.body)
                     if (draft.office.isNotBlank()) Text(stringResource(R.string.office_is, draft.office))
-                    if (draft.amount.isNotBlank()) Text(stringResource(R.string.amount_asked, draft.amount))
+                    if (draft.amount.isNotBlank()) Text(stringResource(R.string.amount_asked, displayAmount(draft.amount)))
                     draft.photoPath?.let {
                         val request = remember(it) {
                             ImageRequest.Builder(ctx).data(File(it)).memoryCachePolicy(CachePolicy.DISABLED)

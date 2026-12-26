@@ -11,8 +11,12 @@ import { monitor } from './monitor.js';
 import { openStore } from './store.js';
 
 export const CITIES = ['Delhi', 'Mumbai', 'Bengaluru', 'Bhopal', 'Kerala', 'Other city'];
-export const CATEGORIES = ['Police', 'Traffic', 'Ration (PDS)', 'Government office', 'Hospital', 'School', 'Other'];
-const WHEN = ['Just now', 'Today', 'This week'];
+// Stable public labels. Never derive stored locations from the host locale or a client IP.
+const places = JSON.parse(fs.readFileSync(new URL('./places.json', import.meta.url), 'utf8'));
+const regions = new Set(places.regions);
+const currencies = new Set(places.currencies);
+export const CATEGORIES = ['Police', 'Traffic', 'Ration (PDS)', 'Government office', 'Hospital', 'School', 'Procurement', 'Public works', 'Courts', 'Elections', 'Licensing', 'Other'];
+const WHEN = ['Just now', 'Today', 'This week', 'This month', 'Earlier', 'Not sure'];
 const ADJ = ['Quiet', 'Steady', 'Bright', 'Calm', 'Sharp', 'Patient', 'Honest', 'Careful'];
 const NOUN = ['Witness', 'Lantern', 'Heron', 'Banyan', 'Compass', 'Monsoon', 'Sparrow', 'Ledger'];
 const pick = (a) => a[crypto.randomInt(a.length)];
@@ -113,7 +117,10 @@ export async function build(env = process.env) {
   const view = (r, me) => ({
     id: r.id, alias: r.alias, city: r.city, category: r.category, whenText: r.when_text,
     title: r.title, body: r.body, status: r.status, confirmations: r.confirmations,
-    commentCount: r.comment_count ?? 0, office: r.office, amount: r.amount,
+    commentCount: r.comment_count ?? 0, office: r.office,
+    // Old clients prefix amount with ₹. Expose other currencies only to newer clients.
+    amount: r.amount?.includes(' ') ? null : r.amount,
+    reportedAmount: r.amount?.includes(' ') ? r.amount : null,
     photoUrl: r.media_id ? `/media/${r.media_id}.jpg` : null, evidenceHash: r.evidence_hash,
     mine: r.user_id === me, commentsOpen: !!r.comments_open, officialResponse: r.official_response,
     confirmedByMe: !!r.confirmed_by_me, createdAt: publicDay(r.created_at),
@@ -311,14 +318,20 @@ export async function build(env = process.env) {
     if (['mediaId', 'amount', 'office'].some(key => b[key] != null && typeof b[key] !== 'string'))
       return reply.code(400).send({ error: 'bad_field' });
     if (body.length < 20 || body.length > 500) return reply.code(400).send({ error: 'body_length' });
-    if (!CITIES.includes(b.city) || !CATEGORIES.includes(b.category) || !WHEN.includes(b.whenText))
+    if ((!CITIES.includes(b.city) && !regions.has(b.city)) || !CATEGORIES.includes(b.category) || !WHEN.includes(b.whenText))
       return reply.code(400).send({ error: 'bad_field' });
     if (b.requestId != null) {
       if (typeof b.requestId !== 'string' || !/^[a-f0-9-]{36}$/.test(b.requestId))
         return reply.code(400).send({ error: 'bad_request_id' });
     }
     const title = body.split(/[.!?\n]/)[0].trim().slice(0, 90) || body.slice(0, 90);
-    const amount = /^\d{1,9}$/.test(b.amount || '') ? b.amount : null;
+    const amount = b.amount || null;
+    if (amount) {
+      const valid = regions.has(b.city) || (b.city === 'Other city' && amount.includes(' '))
+        ? /^[A-Z]{3} [0-9]{1,9}$/.test(amount) && currencies.has(amount.slice(0, 3))
+        : /^[0-9]{1,9}$/.test(amount);
+      if (!valid) return reply.code(400).send({ error: 'bad_amount' });
+    }
     const { row: r, replay } = await db.transaction(async () => {
       // Serialize retries, bans and deletion against this account.
       const user = await db.get('SELECT banned FROM users WHERE id=?' + (db.pg ? ' FOR UPDATE' : ''), req.me.id);
@@ -534,6 +547,7 @@ export async function build(env = process.env) {
   });
 
   const health = monitor(db, photos);
+  app.get('/v1/places', async () => ({ ...places, categories: CATEGORIES, whenOptions: WHEN }));
   app.get('/v1/release', async () => ({ versionCode, tag }));
   app.get('/admin/health', team, async () => ({
     ...await health.check(),

@@ -7,7 +7,7 @@
     <string name="tab_you">आप</string>
     <string name="hide">छिपाएँ</string>
     <string name="search_hint">खोजें या # डालें</string>
-    <string name="filter_all">पूरा भारत</string>
+    <string name="filter_all">सभी जगह</string>
     <string name="filter_following">फ़ॉलो किए गए</string>
     <string name="sort_top">सबसे ज़्यादा पुष्टि</string>
     <string name="see_too">मैंने भी देखा (%1$d)</string>
@@ -24,7 +24,7 @@
     <string name="comments">टिप्पणियाँ</string>
     <string name="post">भेजें</string>
     <string name="lbl_kind">किस तरह का भ्रष्टाचार</string>
-    <string name="lbl_where">कहाँ</string>
+    <string name="lbl_where">रिपोर्ट पर दिखने वाला क्षेत्र</string>
     <string name="lbl_what">क्या हुआ</string>
     <string name="lbl_when">कब हुआ</string>
     <string name="add_photo">फ़ोटो जोड़ें</string>
@@ -38,10 +38,10 @@
     <string name="th_auto">ऑटो</string>
     <string name="th_light">हल्का</string>
     <string name="th_dark">गहरा</string>
-    <string name="call_112">112 पर कॉल करें</string>
+    <string name="call_112">भारत · 112 पर कॉल करें</string>
     <string name="cancel">रद्द करें</string>
     <string name="delete">हटाएँ</string>
-    <string name="onb_city_title">आपका शहर कौन सा है?</string>
+    <string name="onb_city_title">आप किस क्षेत्र की रिपोर्ट देखना चाहते हैं?</string>
     <string name="next">आगे</string>
     <string name="skip">अभी छोड़ें</string>
     <string name="step_of">चरण %1$d / %2$d</string>
@@ -105,8 +105,8 @@
     <string name="alerts_hint">समीक्षा के निर्णय और जवाब यहाँ दिखेंगे।</string>
     <string name="privacy_controls">स्क्रीन की गोपनीयता</string>
     <string name="profile_title">आपका खाता</string>
-    <string name="city_follow">आपके चुने शहर</string>
-    <string name="explore_title">भारत भर में</string>
+    <string name="city_follow">आपके चुने हुए क्षेत्र</string>
+    <string name="explore_title">सार्वजनिक रिपोर्ट</string>
     <string name="stats_local">केवल लोड की गई रिपोर्ट</string>
     <string name="stats_public">सभी सार्वजनिक रिपोर्ट के आँकड़े</string>
     <string name="clear_search">खोज हटाएँ</string>
@@ -152,7 +152,7 @@
     <string name="report_status">रिपोर्ट की स्थिति</string>
     <string name="report_category">श्रेणी</string>
     <string name="match_count">लोड की गई रिपोर्ट में मिलान · %1$d</string>
-    <string name="history_search">रिपोर्ट नंबर, शहर या श्रेणी</string>
+    <string name="history_search">रिपोर्ट नंबर, क्षेत्र या श्रेणी</string>
     <string name="group_public">सार्वजनिक · %1$d</string>
     <string name="group_pending">लंबित · %1$d</string>
     <string name="group_hidden">छिपी हुई · %1$d</string>
@@ -172,7 +172,7 @@
     <string name="no_comments">अभी कोई टिप्पणी नहीं है।</string>
     <string name="comment_as">%1$s के नाम से टिप्पणी करें</string>
     <string name="comments_off">लेखक ने टिप्पणियाँ बंद की हैं।</string>
-    <string name="amount_asked">माँगी गई रकम ₹%1$s</string>
+    <string name="amount_asked">माँगी गई रकम · %1$s</string>
     <string name="office_is">कार्यालय − %1$s</string>
     <string name="official_response">आधिकारिक जवाब</string>
     <string name="copied">कॉपी हो गया।</string>
@@ -190,7 +190,7 @@
     <string name="open_it">रिपोर्ट खोलें और पुष्टि करें</string>
     <string name="speak">बोलकर लिखें</string>
     <string name="voice_missing">इस फ़ोन पर बोलकर लिखने की सुविधा उपलब्ध नहीं है।</string>
-    <string name="explore_cities">शहर</string>
+    <string name="explore_cities">क्षेत्र के अनुसार</string>
     <string name="explore_types">श्रेणी के अनुसार</string>
     <string name="explore_offices">रिपोर्ट में बताए गए कार्यालय</string>
     <string name="stat_reports">रिपोर्ट</string>
@@ -207,9 +207,9 @@
     <string name="large_text">बड़े अक्षर</string>
     <string name="block_shots">स्क्रीनशॉट और ऐप का पूर्वावलोकन रोकें</string>
     <string name="block_shots_sub">हाल के ऐप की सूची में स्क्रीन छिप जाती है।</string>
-    <string name="home_city">आपका शहर</string>
+    <string name="home_city">रिपोर्ट का डिफ़ॉल्ट क्षेत्र</string>
     <string name="sec_help">मदद और आपके अधिकार</string>
-    <string name="help_text">अभी ख़तरा है? 112 पर कॉल करें। भ्रष्टाचार विरोधी हेल्पलाइन हर राज्य में अलग है। कॉल करने से पहले अपने राज्य के ब्यूरो या लोकायुक्त का नंबर जाँचें।</string>
+    <string name="help_text">केवल भारत के लिए · भारत में आपात स्थिति में 112 पर कॉल करें। भ्रष्टाचार संबंधी संपर्क राज्य के अनुसार अलग हैं। राज्य ब्यूरो या लोकायुक्त की जानकारी जाँचें।</string>
     <string name="rti_online">ऑनलाइन आरटीआई आवेदन करें</string>
     <string name="cvc">केंद्रीय सतर्कता आयोग</string>
     <string name="hide_hint">ऐप जल्दी छिपाने के लिए ऊपर छिपाएँ पर टैप करें। नोट्स की स्क्रीन खुल जाएगी। लौटने के लिए उसके शीर्षक पर 3 बार टैप करें।</string>
@@ -219,7 +219,7 @@
     <string name="delete_account">खाता मिटाएँ</string>
     <string name="confirm_reports_body">आपकी रिपोर्ट सभी के लिए हटा दी जाएँगी। इसे वापस नहीं लिया जा सकता।</string>
     <string name="confirm_account_body">आपकी रिपोर्ट, सहेजी गई चीज़ें और सेटिंग मिट जाएँगी। आपको एक नया गुमनाम नाम मिलेगा।</string>
-    <string name="onb_city_sub">आपकी रिपोर्ट में यह शहर पहले से चुना रहेगा और इसे फ़ॉलो किया जाएगा।</string>
+    <string name="onb_city_sub">देश, क्षेत्र या सूची से भारत की कोई जगह चुनें। आप इसे छोड़ सकते हैं या हर रिपोर्ट के लिए बदल सकते हैं। जननेत्र जीपीएस की अनुमति नहीं माँगता।</string>
     <string name="onb_promise">फ़ोन या ईमेल ज़रूरी नहीं है। सर्वर आपकी गतिविधि को आपके खाते से जोड़ सकता है। फ़ोटो या विवरण से आपकी पहचान हो सकती है।</string>
     <string name="err_network">कार्रवाई की पुष्टि नहीं हो सकी। दोबारा कोशिश करने से पहले रीफ़्रेश करें।</string>
     <string name="evidence_hash">सबूत का डिजिटल फ़िंगरप्रिंट</string>
@@ -272,4 +272,17 @@
     <string name="notice_reviewed">रिपोर्ट #%1$d की समीक्षा हुई। विवरण के लिए मेरी रिपोर्ट देखें।</string>
     <string name="notice_comment">रिपोर्ट #%1$d पर किसी ने टिप्पणी की है।</string>
     <string name="notice_status">रिपोर्ट #%1$d · %2$s</string>
+    <string name="no_place">कोई क्षेत्र नहीं</string>
+    <string name="choose_place">क्षेत्र खोजें</string>
+    <string name="place_privacy">खोज फ़ोन पर ही होती है। प्रकाशित रिपोर्ट में चुना हुआ क्षेत्र दिखाई देगा। गोपनीयता के लिए बड़ा क्षेत्र चुनें।</string>
+    <string name="places_unavailable">पूरी सूची के लिए सर्वर 0.5.0 या नए संस्करण से कनेक्शन चाहिए। पुराने विकल्प उपलब्ध हैं।</string>
+    <string name="no_places">कोई मिलान नहीं। छोटा नाम या कोड आज़माएँ।</string>
+    <string name="global_help">जननेत्र एक स्वतंत्र सामुदायिक ऐप है। यह आपात सहायता नहीं भेज सकता या आधिकारिक शिकायत दर्ज नहीं कर सकता। तुरंत ख़तरा हो तो स्थानीय आपात सेवा से संपर्क करें। सबूत साझा करने से पहले सही स्थानीय प्राधिकरण की पुष्टि करें।</string>
+    <string name="global_amount">माँगी गई रकम (वैकल्पिक, पूर्ण इकाइयाँ)</string>
+    <string name="currency">मुद्रा चुनें</string>
+    <string name="retry_places">मुद्राएँ फिर लोड करें</string>
+    <string name="invalid_amount">बिना दशमलव या विभाजक के अधिकतम 9 अंक लिखें।</string>
+    <string name="area_change">क्षेत्र बदलने पर रकम मिट जाएगी ताकि वह गलत मुद्रा में न भेजी जाए।</string>
+    <string name="change_area">क्षेत्र बदलें</string>
+    <string name="select_currency">रकम लिखने के लिए मुद्रा चुनें।</string>
 </resources>

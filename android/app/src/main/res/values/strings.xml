@@ -8,7 +8,7 @@
     <string name="tab_you">You</string>
     <string name="hide">Hide</string>
     <string name="search_hint">Search or enter #</string>
-    <string name="filter_all">All India</string>
+    <string name="filter_all">Everywhere</string>
     <string name="filter_following">Following</string>
     <string name="sort_top">Most confirmed</string>
     <string name="see_too">I saw this too (%1$d)</string>
@@ -33,14 +33,14 @@
     <string name="comment_as">Comment as %1$s</string>
     <string name="post">Post</string>
     <string name="comments_off">The author turned comments off.</string>
-    <string name="amount_asked">Amount asked: ₹%1$s</string>
+    <string name="amount_asked">Amount requested · %1$s</string>
     <string name="office_is">Office: %1$s</string>
     <string name="official_response">Official response</string>
     <string name="copied">Copied.</string>
     <string name="rti_copied">RTI draft copied. Paste it into your application.</string>
     <string name="flag_thanks">Thanks. Moderators will take a look.</string>
     <string name="lbl_kind">What kind of corruption</string>
-    <string name="lbl_where">Where</string>
+    <string name="lbl_where">Area shown on the report</string>
     <string name="lbl_what">What happened</string>
     <string name="lbl_office">Office or department (optional)</string>
     <string name="lbl_when">When did it happen</string>
@@ -61,7 +61,7 @@
     <string name="open_it">Open it and confirm instead</string>
     <string name="speak">Speak instead</string>
     <string name="voice_missing">Voice input is not available on this phone.</string>
-    <string name="explore_cities">Cities</string>
+    <string name="explore_cities">By area</string>
     <string name="explore_types">By type</string>
     <string name="explore_offices">Offices named in reports</string>
     <string name="stat_reports">reports</string>
@@ -85,10 +85,10 @@
     <string name="large_text">Larger text</string>
     <string name="block_shots">Block screenshots and app preview</string>
     <string name="block_shots_sub">Hides the app in the recent apps list.</string>
-    <string name="home_city">Home city</string>
+    <string name="home_city">Default report area</string>
     <string name="sec_help">Help and your rights</string>
-    <string name="help_text">In danger right now? Call 112. Anti-corruption helpline numbers differ by state, so look up your state bureau or Lokayukta before you call.</string>
-    <string name="call_112">Call 112</string>
+    <string name="help_text">India only · For an emergency in India call 112. Anti-corruption contacts vary by state. Check the state bureau or Lokayukta.</string>
+    <string name="call_112">India · Call 112</string>
     <string name="rti_online">File an RTI online</string>
     <string name="cvc">Central Vigilance Commission</string>
     <string name="hide_hint">Need to hide the app fast? Tap Hide at the top. A plain notes screen covers everything. Tap its title 3 times to come back.</string>
@@ -100,8 +100,8 @@
     <string name="confirm_account_body">Your reports, saved items and settings will be erased and you will get a new anonymous name.</string>
     <string name="cancel">Cancel</string>
     <string name="delete">Delete</string>
-    <string name="onb_city_title">Which is your city?</string>
-    <string name="onb_city_sub">Your reports start with this city, and it is added to Following.</string>
+    <string name="onb_city_title">Where would you like to follow reports?</string>
+    <string name="onb_city_sub">Choose a country, territory or listed Indian area. You can skip this or change it for each report. JanNetra never asks for GPS access.</string>
     <string name="next">Next</string>
     <string name="skip">Skip for now</string>
     <string name="step_of">Step %1$d of %2$d</string>
@@ -170,8 +170,8 @@
     <string name="alerts_hint">Review decisions and replies will appear here.</string>
     <string name="privacy_controls">Screen privacy</string>
     <string name="profile_title">Your account</string>
-    <string name="city_follow">Cities you follow</string>
-    <string name="explore_title">Across India</string>
+    <string name="city_follow">Areas you follow</string>
+    <string name="explore_title">Public reports</string>
     <string name="stats_local">Showing loaded reports only</string>
     <string name="stats_public">Totals for all public reports</string>
     <string name="clear_search">Clear search</string>
@@ -216,7 +216,7 @@
     <string name="report_status">Report status</string>
     <string name="report_category">Category</string>
     <string name="match_count">Matches in loaded reports · %1$d</string>
-    <string name="history_search">Report #, city or category</string>
+    <string name="history_search">Report #, area or category</string>
     <string name="group_public">Public · %1$d</string>
     <string name="group_pending">Pending · %1$d</string>
     <string name="group_hidden">Hidden · %1$d</string>
@@ -272,4 +272,17 @@
     <string name="notice_reviewed">Report #%1$d was reviewed. Check My reports for details.</string>
     <string name="notice_comment">Someone commented on report #%1$d.</string>
     <string name="notice_status">Report #%1$d · %2$s</string>
+    <string name="no_place">No specific area</string>
+    <string name="choose_place">Find an area</string>
+    <string name="place_privacy">Search stays on your phone. Your chosen area appears on a published report. Use a broad area to protect your privacy.</string>
+    <string name="places_unavailable">The full list needs a connection to server 0.5.0 or later. The original choices still work.</string>
+    <string name="no_places">No matches. Try a shorter name or code.</string>
+    <string name="global_help">JanNetra is an independent community app. It cannot dispatch emergency help or file an official complaint. In immediate danger, contact local emergency services. Check your local reporting authority before sharing evidence.</string>
+    <string name="global_amount">Amount requested (optional, whole units)</string>
+    <string name="currency">Choose currency</string>
+    <string name="retry_places">Reload currencies</string>
+    <string name="invalid_amount">Use up to 9 digits, without decimal points or separators.</string>
+    <string name="area_change">Changing area clears the amount so it cannot be sent with the wrong currency.</string>
+    <string name="change_area">Change area</string>
+    <string name="select_currency">Select a currency to enter an amount.</string>
 </resources>

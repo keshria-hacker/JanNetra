@@ -12,7 +12,7 @@ import retrofit2.http.*
     val commentCount: Int = 0, val office: String? = null, val amount: String? = null,
     val photoUrl: String? = null, val evidenceHash: String? = null, val mine: Boolean = false,
     val commentsOpen: Boolean = true, val officialResponse: String? = null,
-    val confirmedByMe: Boolean = false, val createdAt: Long = 0,
+    val confirmedByMe: Boolean = false, val createdAt: Long = 0, val reportedAmount: String? = null,
 )
 @Serializable data class FeedDto(val items: List<ReportDto>, val nextCursor: Long? = null)
 @Serializable data class CommentDto(val id: Long, val alias: String, val text: String)
@@ -32,6 +32,7 @@ import retrofit2.http.*
 @Serializable data class ReleaseDto(val versionCode: Int, val tag: String)
 
 interface Api {
+    @GET("v1/places") suspend fun places(): app.jannetra.data.Places
     @GET("v1/release") suspend fun release(): ReleaseDto
     @POST("v1/auth/anonymous") suspend fun register(): AuthDto
     @POST("v1/auth/refresh") suspend fun refresh(@Body b: RefreshReq): AuthDto

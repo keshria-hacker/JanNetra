@@ -95,27 +95,31 @@ fun YouScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit, say: (Stri
         Spacer(Modifier.height(8.dp))
         Text(stringResource(R.string.home_city))
         Spacer(Modifier.height(6.dp))
-        ChipGroup(Cities, p.home) { vm.setHome(it) }
+        PlacePicker(vm, p.home, vm::setHome)
 
         SectionLabel(stringResource(R.string.city_follow))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-            Cities.forEach { city ->
+            (Cities + p.follow + p.home).distinct().filter { it != NO_PLACE }.forEach { city ->
                 FilterChip(selected = city in p.follow, onClick = { vm.toggle(Keys.follow, city) }, label = { Text(city) })
             }
         }
+        PlacePicker(vm, null) { if (it != NO_PLACE && it !in p.follow) vm.toggle(Keys.follow, it) }
         SectionLabel(stringResource(R.string.sec_help))
-        Text(stringResource(R.string.help_text), color = muted, style = MaterialTheme.typography.bodyMedium)
-        Spacer(Modifier.height(8.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Button(onClick = {
-                try {
-                    ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:112")))
-                } catch (_: android.content.ActivityNotFoundException) {
-                    say(noDialer)
-                }
-            }) { Text(stringResource(R.string.call_112)) }
-            OutlinedButton(onClick = { openUrl(ctx, "https://rtionline.gov.in") }) { Text(stringResource(R.string.rti_online)) }
-            OutlinedButton(onClick = { openUrl(ctx, "https://cvc.gov.in") }) { Text(stringResource(R.string.cvc)) }
+        Text(stringResource(R.string.global_help), color = muted, style = MaterialTheme.typography.bodyMedium)
+        if (indianPlace(p.home)) {
+            Text(stringResource(R.string.help_text), color = muted, style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(8.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Button(onClick = {
+                    try {
+                        ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:112")))
+                    } catch (_: android.content.ActivityNotFoundException) {
+                        say(noDialer)
+                    }
+                }) { Text(stringResource(R.string.call_112)) }
+                OutlinedButton(onClick = { openUrl(ctx, "https://rtionline.gov.in") }) { Text(stringResource(R.string.rti_online)) }
+                OutlinedButton(onClick = { openUrl(ctx, "https://cvc.gov.in") }) { Text(stringResource(R.string.cvc)) }
+            }
         }
         Text(stringResource(R.string.hide_hint), color = muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 12.dp))
 

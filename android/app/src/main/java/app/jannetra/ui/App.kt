@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.jannetra.BuildConfig
 import app.jannetra.R
-import app.jannetra.data.Cities
+import app.jannetra.data.NO_PLACE
 import app.jannetra.data.UserPrefs
 import kotlinx.coroutines.launch
 
@@ -204,12 +204,10 @@ fun Onboarding(p: UserPrefs, vm: AppViewModel) {
             Spacer(Modifier.height(8.dp))
             Text(stringResource(R.string.onb_city_sub), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(20.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Cities.forEach { c -> FilterChip(selected = city == c, onClick = { city = c }, label = { Text(c) }) }
-            }
+            PlacePicker(vm, city) { city = it }
             Spacer(Modifier.height(28.dp))
             Button(onClick = { step = 2 }, enabled = city != null, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.next)) }
-            TextButton(onClick = { city = null; step = 2 }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.skip)) }
+            TextButton(onClick = { city = NO_PLACE; step = 2 }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.skip)) }
         } else {
             Text(stringResource(R.string.you_are, p.alias), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))

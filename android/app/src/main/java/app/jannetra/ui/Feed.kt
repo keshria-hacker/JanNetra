@@ -112,7 +112,8 @@ fun FeedScreen(vm: AppViewModel, onResumeDraft: () -> Unit, onOpen: (Long) -> Un
     val loading = status.refreshing
     val listState = rememberLazyListState()
     var showFilters by rememberSaveable { mutableStateOf(false) }
-    val cityChips = remember { listOf("All", "Following") + Cities }
+    val cityChips = (listOf("All", "Following", f.city) + prefs?.follow.orEmpty() + Cities).distinct()
+
     val activeFilters = f.count
     val paging by vm.loadingMore.collectAsStateWithLifecycle()
     val pageIssue by vm.pageIssue.collectAsStateWithLifecycle()
@@ -177,6 +178,9 @@ fun FeedScreen(vm: AppViewModel, onResumeDraft: () -> Unit, onOpen: (Long) -> Un
                     contentPadding = PaddingValues(horizontal = Space.l, vertical = Space.s),
                     horizontalArrangement = Arrangement.spacedBy(Space.s),
                 ) {
+                    item(key = "place-picker") {
+                        PlacePicker(vm, null) { place -> vm.filter.update { it.copy(city = place) } }
+                    }
                     items(cityChips, key = { it }) { c ->
                         FilterChip(
                             selected = f.city == c,
@@ -184,6 +188,7 @@ fun FeedScreen(vm: AppViewModel, onResumeDraft: () -> Unit, onOpen: (Long) -> Un
                             label = {
                                 Text(
                                     when (c) {
+                                        NO_PLACE -> stringResource(R.string.no_place)
                                         "All" -> stringResource(R.string.filter_all)
                                         "Following" -> stringResource(R.string.filter_following)
                                         else -> c
@@ -245,12 +250,16 @@ fun FeedScreen(vm: AppViewModel, onResumeDraft: () -> Unit, onOpen: (Long) -> Un
             }
         }
     }
-    if (showFilters) FilterSheet(f, onChange = { g -> vm.filter.update { g(it) } }) { showFilters = false }
+    if (showFilters) {
+        val places by vm.places.collectAsStateWithLifecycle()
+        LaunchedEffect(Unit) { vm.loadPlaces() }
+        FilterSheet(f, places?.categories ?: Categories, onChange = { g -> vm.filter.update { g(it) } }) { showFilters = false }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun FilterSheet(f: FeedFilter, onChange: ((FeedFilter) -> FeedFilter) -> Unit, onClose: () -> Unit) {
+private fun FilterSheet(f: FeedFilter, categories: List<String>, onChange: ((FeedFilter) -> FeedFilter) -> Unit, onClose: () -> Unit) {
     val all = stringResource(R.string.type_all)
     ModalBottomSheet(onDismissRequest = onClose) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Space.l).padding(bottom = Space.xl).navigationBarsPadding()) {
@@ -276,7 +285,7 @@ private fun FilterSheet(f: FeedFilter, onChange: ((FeedFilter) -> FeedFilter) ->
                 }
             }
             SectionLabel(stringResource(R.string.report_category))
-            ChipGroup(listOf(all) + Categories, f.type ?: all) { c -> onChange { it.copy(type = if (c == all) null else c) } }
+            ChipGroup(listOf(all) + categories, f.type ?: all) { c -> onChange { it.copy(type = if (c == all) null else c) } }
             Spacer(Modifier.height(Space.l))
             Button(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.done)) }
         }
@@ -403,7 +412,7 @@ fun DetailSheet(id: Long, vm: AppViewModel, p: UserPrefs, say: (String) -> Unit,
                 Spacer(Modifier.height(Space.s))
                 Narrative(report, preview = false)
                 if (report.hasPhoto) { Spacer(Modifier.height(Space.m)); Photo(report, 220.dp) }
-                report.amount?.let { Text(stringResource(R.string.amount_asked, it), color = muted, modifier = Modifier.padding(top = Space.s)) }
+                report.amount?.let { Text(stringResource(R.string.amount_asked, displayAmount(it)), color = muted, modifier = Modifier.padding(top = Space.s)) }
                 report.office?.let { Text(stringResource(R.string.office_is, it), color = muted) }
                 report.evidenceHash?.let {
                     Text(
@@ -451,7 +460,7 @@ fun DetailSheet(id: Long, vm: AppViewModel, p: UserPrefs, say: (String) -> Unit,
                             Text(stringResource(if (report.city in p.follow) R.string.following_city else R.string.follow_city, report.city))
                         },
                     )
-                    AssistChip(onClick = { copyText(ctx, rtiText(report)); say(rtiMsg) }, label = { Text(stringResource(R.string.draft_rti)) })
+                    if (indianPlace(report.city)) AssistChip(onClick = { copyText(ctx, rtiText(report)); say(rtiMsg) }, label = { Text(stringResource(R.string.draft_rti)) })
                     AssistChip(
                         onClick = { vm.flag(id) },
                         enabled = id !in flagged,

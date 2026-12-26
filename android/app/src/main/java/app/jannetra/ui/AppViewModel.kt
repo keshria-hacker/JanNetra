@@ -11,6 +11,7 @@ import app.jannetra.R
 import app.jannetra.data.*
 import app.jannetra.net.ServerReportRepository
 import app.jannetra.net.Net
+import app.jannetra.net.request
 import app.jannetra.updates.Updater
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
@@ -25,6 +26,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val repo: ReportRepository =
         if (BuildConfig.API_BASE_URL.isBlank()) FakeReportRepository()
         else ServerReportRepository(app, BuildConfig.API_BASE_URL)
+
+    val places = MutableStateFlow<Places?>(null)
+    val loadingPlaces = MutableStateFlow(false)
+
+    fun loadPlaces() {
+        if (places.value != null || BuildConfig.API_BASE_URL.isBlank() ||
+            !loadingPlaces.compareAndSet(false, true)) return
+        viewModelScope.launch {
+            try {
+                places.value = request { Net.authApi(BuildConfig.API_BASE_URL).places() }.value
+            } finally {
+                loadingPlaces.value = false
+            }
+        }
+    }
 
     val prefs: StateFlow<UserPrefs?> = store.flow.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val reports: StateFlow<List<Report>> = repo.reports
@@ -102,6 +118,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val draftWhen = mutableStateOf(WhenOptions.first())
     val draftBody = mutableStateOf("")
     val draftOffice = mutableStateOf("")
+    val draftCurrency = mutableStateOf<String?>(null)
     val draftAmount = mutableStateOf("")
     val sending = mutableStateOf(false)
 
@@ -116,6 +133,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         draftWhen.value = WhenOptions.first()
         draftBody.value = ""
         draftOffice.value = ""
+        draftCurrency.value = null
         draftAmount.value = ""
         freshAlias.value = true
         allowComments.value = false
@@ -218,7 +236,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         this[Keys.onboarded] = true
         if (city != null) {
             this[Keys.home] = city
-            this[Keys.follow] = (this[Keys.follow] ?: emptySet()) + city
+            if (city != NO_PLACE) this[Keys.follow] = (this[Keys.follow] ?: emptySet()) + city
         }
     }
 

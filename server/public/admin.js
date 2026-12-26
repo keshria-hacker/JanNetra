@@ -93,7 +93,7 @@ function card(report) {
     element('small', '#' + report.id + ' · ' + visibility + ' · ' + report.day),
     element('h2', report.city + ' / ' + report.category),
     element('p', report.body, 'story'),
-    element('p', [report.office, report.amount && '₹' + report.amount, report.confirmations + ' confirmations',
+    element('p', [report.office, report.amount && (/^[0-9]+$/.test(report.amount) ? '₹' + report.amount : report.amount), report.confirmations + ' confirmations',
       report.flags + ' flags'].filter(Boolean).join(' · ')),
   );
   if (report.appeal === 1) {
