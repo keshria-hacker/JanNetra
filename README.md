@@ -5,13 +5,13 @@ Report corruption in your community and track the review on Android. JanNetra as
 > [!WARNING]
 > **Use fictional reports and sample photos only.** JanNetra is under development. Published reports and photos are public. Test data can disappear, and anonymity is not guaranteed.
 
-[![Download Android APK](docs/download-android.svg)](https://github.com/keshria-hacker/JanNetra/actions/runs/51835385755/artifacts/17867747729)
+[![Download Android APK](docs/download-android.svg)](https://github.com/keshria-hacker/JanNetra/actions/runs/51902116082/artifacts/17893383947)
 
-**Android 8.0+** · Test build 0.4.1 · 14.1 MB APK · GitHub sign-in required
+**Android 8.0+** · Test build 0.4.2 · 14.2 MB APK · GitHub sign-in required
 
 ## Install on your phone
 
-1. Sign in to GitHub in your browser and tap [Download Android APK](https://github.com/keshria-hacker/JanNetra/actions/runs/51835385755/artifacts/17867747729). The APK downloads directly.
+1. Sign in to GitHub in your browser and tap [Download Android APK](https://github.com/keshria-hacker/JanNetra/actions/runs/51902116082/artifacts/17893383947). The APK downloads directly.
 2. Open `JanNetra-Android-Test.apk` in **Downloads** and tap **Install**. If Android asks, allow installs from that browser or file manager. You can switch the permission off afterward.
 3. Open **JanNetra**. Choose a city or tap **Skip for now**, then tap **Start**.
 
@@ -22,13 +22,13 @@ GitHub sign-in is only for the download. JanNetra connects to the Render test se
 <details>
 <summary>Verify the download or find a newer build</summary>
 
-This is a debug-signed test APK. Its [GitHub build](https://github.com/keshria-hacker/JanNetra/actions/runs/51835385755) recorded this SHA-256 checksum for the file linked above.
+This is a debug-signed test APK. Its [GitHub build](https://github.com/keshria-hacker/JanNetra/actions/runs/51902116082) recorded this SHA-256 checksum for the file linked above.
 
 ```text
-08dfb37151537ec574fa24f3b37a55f5eb5ef8b478dbba883e6746147e9eca5d
+3bdebdb05c44ab2bf9f3047cc125db598cf44d24dfa2b94063beff5ba1001879
 ```
 
-GitHub schedules this test download to expire on March 25, 2027. If the link stops working, open [builds from main](https://github.com/keshria-hacker/JanNetra/actions/workflows/build.yml?query=branch%3Amain), select a successful build and tap **JanNetra-Android-Test.apk** under **Artifacts**. Each build has its own checksum and may use a different signing key.
+GitHub schedules this test download to expire on March 26, 2027. If the link stops working, open [builds from main](https://github.com/keshria-hacker/JanNetra/actions/workflows/build.yml?query=branch%3Amain), select a successful build and tap **JanNetra-Android-Test.apk** under **Artifacts**. Each build has its own checksum and may use a different signing key.
 
 </details>
 
@@ -38,7 +38,13 @@ GitHub schedules this test download to expire on March 25, 2027. If the link sto
 2. To include a sample photo, tap **Add a photo**. Choose **Cover private details**, drag over faces or number plates and tap **Apply to upload copy**. The original stays unchanged on your phone.
 3. Tap **Review before sending**. A moderator can publish your full text and photo. Check both, then tap **Send report**.
 
-The server returns a report number when it accepts your submission. Look for that number in **You → My reports** or **Alerts**. Only a moderator can publish the report. If the connection drops before you see a number, check **My reports** before sending again.
+The server returns a report number when it accepts your submission. Only a moderator can publish the report. If the connection drops before you see a number, check **My reports** before sending again.
+
+## Track a report
+
+- Tap **My reports** on the receipt or tap a numbered alert. Both open the matching status.
+- In **You → My reports**, enter a number like `#42`, city or category. Filter the latest 50 submissions by **Pending**, **Public** or **Hidden**. Older alerts can outlast a report.
+- To find a public report, tap a city, category or office in **Explore**, or search **Feed** with words like `Delhi hospital`. Use **Filters** for status, saved items or photos. Searches run on your device. Tap **Load older reports** to search another page.
 
 To remove a report, tap **Withdraw** and confirm. This removes the report and discussion and schedules the photo for deletion. People may still have copies they saved earlier.
 
@@ -55,6 +61,8 @@ To remove a report, tap **Withdraw** and confirm. This removes the report and di
 ## Privacy
 
 - JanNetra suggests a new public name for each report and leaves comments off by default. The service can still link activity to your account.
+- Tap **Mask detected details** while writing a report or comment to cover possible phone numbers, IDs or email addresses. Check the result before posting. The tool can miss details or hide unrelated numbers.
+- **Copy my loaded reports** includes your report numbers and text from the loaded feed. Other apps may read your clipboard.
 - Leave out names, addresses, phone numbers and identifying details. The app removes photo metadata, but people can still recognize what’s in the picture.
 - Tap **Hide** to cover the app with a notes screen. Tap the **Notes** title three times to return. You can also block screenshots under **You → Screen privacy**.
 
