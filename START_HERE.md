@@ -1,101 +1,101 @@
-# JanNetra: start here
+# Set up JanNetra for testing
 
-    android/   the phone app (Kotlin, Jetpack Compose)
-    server/    the backend and moderation page (Node, SQLite)
-    docs/      SERVER_SPEC.md (how it works, API, deploy), PROMPTS.md (next tasks)
-    demos/     the earlier web demos (open in a browser; sample data only, not connected to the server)
-    .github/   builds the APK on GitHub
+**Just want the app?** [Install the Android test APK](README.md#install-on-your-phone) and [try a fictional report](docs/ANDROID.md#try-a-complete-report). No developer tools, QR code or computer are required for that path.
 
-The Android and Node components share a community feed. The private web form has its own [setup guide](docs/WEB_FORM.md). Use fictional reports during development.
+These instructions describe the 0.5.0 source on [main](https://github.com/keshria-hacker/JanNetra/tree/main). Start with a clean checkout or extract the entire archive to a private, writable directory. Keep secrets out of source control. Use fictional reports and sample photos throughout.
 
-## Free cloud test for Android
+## Choose a setup
 
-The development build uses `https://jannetra-test.onrender.com` by default. Check [server health](https://jannetra-test.onrender.com/health) before testing. For this existing service, skip provisioning and build with `gradlew.bat :app:assembleDebug` from the android folder. Use the instructions below for a different Render service.
+| Goal | What to run |
+| --- | --- |
+| Explore Android with examples | [Build with bundled data](#build-the-android-app). No server required. |
+| Test reporting and moderation together | [Run the community server](#run-the-community-server), then build for an emulator or USB device. |
+| Test from different networks | Use the [configured test APK](README.md#install-on-your-phone) or [prepare a separate Render service](docs/CLOUD.md#match-the-server-to-the-app). |
+| Try the text-only website | Follow the [Flask guide](docs/WEB_FORM.md). It uses a separate database and review process. |
 
-This setup targets the Render Free web service plan. Check the [current limits](https://render.com/docs/free) and confirm the dashboard shows $0 before deploying. If Free is unavailable, stop. Do not enable a paid plan, persistent disk, paid add-ons or billable overages. The service can sleep, hit quotas or lose all accounts, reports and photos on restart or redeploy. The provider can see traffic metadata. Use only fictional data and a small trusted group of testers. This deployment exposes the admin login on the internet with a shared secret and is unsuitable for real reports.
+The earlier pages in [demos](demos/) are standalone examples. They do not connect to the community API.
 
-### Project owner
+## Run the community server
 
-1. In the [Render dashboard](https://dashboard.render.com/), select New → Blueprint. Connect the JanNetra repository, select the **development** branch for the blueprint and choose the root `render.yaml`. Check that the preview creates one **Free** web service. The configuration generates separate admin and JWT secrets.
-2. After deployment, copy the HTTPS **service URL** ending in `.onrender.com`. Visit its `/health` path and confirm the response has `ok` set to true and `service` set to `jannetra-test`. The first request after sleep may be slow.
-3. On Windows, download the development branch and extract it. Install Android Studio with SDK 36 and a JDK 17 or 21. Double-click `Build-Cloud-Test.bat` and paste just the HTTPS service URL. The script checks the server and builds `JanNetra-Cloud-Test.apk` in the project root. On Linux or macOS, from `android/`, run `JANNETRA_TEST_URL=https://YOUR-SERVICE.onrender.com bash gradlew :app:assembleDebug` with your actual lowercase hostname. The APK is under `app/build/outputs/apk/debug/`.
-4. Share that test APK privately. For local emulator testing, override the URL with `-PapiBaseUrl=http://10.0.2.2:8787/`. A cloud test build displays a test warning and installs separately. Rebuild when changing service URLs. Clear the cloud test app's data before switching hosts because stored credentials are bound to the original URL.
-5. Visit `/admin` on your service and use the generated ADMIN_KEY from its Environment settings. Keep both secrets private. Only the public URL belongs in the APK. Remove the test service when finished.
+### Windows launcher
 
-### Testers
+1. Double-click [Start-JanNetra.bat](Start-JanNetra.bat) in the project root. Leave the server folder next to it. The first run needs internet access. If Node.js or npm is missing, the launcher tries WinGet. If needed, install [Node.js 24](https://nodejs.org/) and reopen the launcher.
+2. The launcher installs dependencies, prepares `server/.env`, starts the API on this computer and checks the moderation queue. It generates separate secrets for a fresh file and replaces exact template placeholders. Later runs reuse the settings.
+3. In the browser, sign in with only the value of `ADMIN_KEY` from your local `server/.env`. Never share that file. Keep the console open. Press **Ctrl+C** to stop.
 
-Install the cloud test APK, open the app, and allow time for the service to wake. No QR scan, local server or network settings are needed. Try a fictional report on mobile data, publish it from the moderation panel, and refresh the feed on another device. This setup hosts the Android API and admin panel only.
+The launcher binds to loopback and ignores `HOST` and `TRUST_PROXY`. The default data store is local SQLite. Use a fresh local checkout without hosted credentials for isolated testing.
 
-## Windows quick start
+### Terminal on macOS or Linux
 
-1. Extract the entire project to a private, writable folder. Double-click **Start-JanNetra.bat** in the project root. Keep it next to the server folder.
-2. If Node.js 22+ or npm is missing, the launcher tries to install Node LTS through WinGet. Follow any Windows prompts. If WinGet is unavailable, install Node LTS from nodejs.org and reopen the launcher.
-3. The first run installs dependencies, creates server/.env with separate random secrets, initializes SQLite and checks the API and moderation queue. Later runs reuse the database and keys. Exact template placeholders in an existing .env are replaced.
-4. The admin panel opens in your browser. Open server/.env in Notepad and copy only the value after ADMIN_KEY= into the sign-in field. Never share this file. Keep the console open and press Ctrl+C to stop.
+Use Node.js 24 with npm. The server requires Node.js 22 or newer. From the repository root, run these commands once for a fresh local setup.
 
-This starts the community API and moderation panel on loopback only, ignoring HOST and TRUST_PROXY. The default admin address is http://127.0.0.1:8787/admin. If you change PORT, update the Android API URL too. The separate Flask service has [its own instructions](docs/WEB_FORM.md).
+```sh
+cd server
+npm ci
+npm test
+umask 077
+test -e .env || cp .env.example .env
+```
 
-## Path A: see the app with sample data (no server)
-1. For sample data, clear the apiBaseUrl value in android/gradle.properties locally or build with `bash gradlew assembleDebug -PapiBaseUrl=`. Install Android Studio from developer.android.com/studio and accept the SDK downloads.
-2. File > Open > choose the **android** folder (not the top folder). Wait for "Gradle sync finished". The first time takes several minutes.
-3. If it offers to upgrade the Android Gradle plugin, say no until the app has built once.
-4. Make a phone: Device Manager > Create device > any Pixel > a recent system image. Or plug in your own phone (below).
-5. Press the green Run button.
+Edit `.env` locally. Set `JWT_SECRET` and `ADMIN_KEY` to **different** random values of at least 24 characters. Generate one value at a time in a private terminal with the following command. Run it twice and keep each result private.
 
-Your own phone: Settings > About phone > tap "Build number" 7 times. Then Developer options > USB debugging on. Plug in and tap Allow.
+```sh
+node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
+```
 
-## Path B: connect it to your server
-1. Install Node.js 22 LTS from nodejs.org.
-2. Open a terminal in the **server** folder.
+Leave `HOST=127.0.0.1` and `REVIEW_FIRST=1`. In `server/`, run `npm start`. On subsequent starts, reuse the same file and keys. Stop with **Ctrl+C**.
 
-       npm ci
-       cp .env.example .env        (Windows: copy .env.example .env)
-       npm test
-       # Set ADMIN_KEY and JWT_SECRET in .env before starting. Use distinct random values.
-       npm start
+### Check the local server
 
-   You should see "JanNetra server on port 8787". Keep this window open. Placeholder keys do not enable moderation. Keep the server on loopback.
-3. Tell the app where the server is. In `android/gradle.properties` set the existing apiBaseUrl line:
-   - Emulator: `apiBaseUrl=http://10.0.2.2:8787/`
-   - Phone on USB: `apiBaseUrl=http://127.0.0.1:8787/` and run `adb reverse tcp:8787 tcp:8787` (again after each replug).
-     adb is in the Android SDK folder under platform-tools.
-4. In Android Studio press "Sync Now", then Run.
-5. Post a report in the app, then open http://localhost:8787/admin on your computer, enter ADMIN_KEY and open the queue. Check the content, select Verified, then press Publish and confirm. Saving status alone keeps the submission private.
-   Pull down on the app's feed: the status changes. That is the whole loop working.
+Open [local health](http://127.0.0.1:8787/health) on the computer. Look for `"ok":true`. The [local catalog](http://127.0.0.1:8787/v1/places) should list regions and currencies. Open the [local moderator panel](http://127.0.0.1:8787/admin) with the local admin key. The public test APK will still talk to Render. Build a local APK below to use this server.
 
-Plain http works only in debug builds. A release build needs an https server (docs/SERVER_SPEC.md, section 9).
+## Build the Android app
 
-## Path C · Download a test APK from GitHub
+Install Android Studio, SDK 36 and JDK 17 or 21. Open [android/](android/) as the project. Let Gradle sync, then choose an emulator or a phone running Android 8 or later. For terminal builds, start in `android/`. On Windows replace `bash gradlew` with `.\gradlew.bat` in PowerShell.
 
-1. Sign in to GitHub on your phone and follow the [Android installation steps](README.md#install-on-your-phone). The download link opens the APK directly.
-2. If the link has expired, open **Actions**, choose a successful build and select **JanNetra-Android-Test.apk** under **Artifacts**. Older builds may contain `app-debug.apk` inside a ZIP.
-3. Open the APK in Downloads and confirm the installation in Android. If a signing conflict blocks an update, keep the existing installation. Uninstalling can permanently remove your account credentials.
-4. In **You → Server connection**, check that the host matches `apiBaseUrl` in [gradle.properties](android/gradle.properties). The default test build connects to Render.
+The server address is built into the APK. A set `JANNETRA_TEST_URL` overrides `apiBaseUrl`. Unset it before using a local build.
 
-The workflow runs unit tests and verifies the APK signature before uploading. Its build summary includes the SHA-256 checksum. GitHub Actions builds use temporary debug signing keys. See the [release guide](docs/CLOUD.md#notify-android-testers-of-an-update) before distributing a permanent build.
+| Target | Run one command |
+| --- | --- |
+| Bundled examples | `bash gradlew :app:assembleDebug -PapiBaseUrl=` |
+| Local API from the standard Android emulator | `bash gradlew :app:assembleDebug -PapiBaseUrl=http://10.0.2.2:8787/` |
+| Local API from a phone over USB | `bash gradlew :app:assembleDebug -PapiBaseUrl=http://127.0.0.1:8787/` |
+| Default Render test host | `bash gradlew :app:assembleDebug` |
 
-## Command line build (if you have the Android SDK and JDK 17)
-    cd android
-    ./gradlew assembleDebug          (Windows: gradlew.bat assembleDebug)
-The APK is in app/build/outputs/apk/debug/.
+For USB, enable debugging on a trusted test device, approve only your own computer and run `adb reverse tcp:8787 tcp:8787` after connecting. Repeat after reconnection. Find `adb` in the SDK's platform-tools. Disable debugging when finished.
 
-## Feels slow?
-Debug builds of Compose apps are slow. In Android Studio open Build Variants and choose **perf**, then Run.
+Install the generated `android/app/build/outputs/apk/debug/app-debug.apk` on the test device. With one connected device you can run `adb install -r app/build/outputs/apk/debug/app-debug.apk` from `android/`. Android Studio's Run action uses the project's configured address unless you also change [gradle.properties](android/gradle.properties) locally and sync. Rebuild after changing targets.
 
-## If something breaks
-| What you see | What to do |
-|---|---|
-| Red errors in Gradle sync | Check you opened the android folder. File > Settings > Build Tools > Gradle: use JDK 17 or newer. |
-| "SDK location not found" | Open the project once in Android Studio, or set ANDROID_HOME. |
-| Kotlin compile error | Copy the first error with its file and line into an AI tool, with that file, and ask for the smallest fix. |
-| App shows "No connection" | Is the server window still open? Right address for emulator or phone? Did you sync after editing gradle.properties? |
-| `npm start` says .env not found | Make the .env file (step 2). |
-| npm ci fails on better-sqlite3 | Use Node 22 LTS, then delete node_modules and run npm ci again. |
-| Port 8787 in use | Set PORT=8790 in .env and use the same number in apiBaseUrl. |
-| Cannot take screenshots | That is the privacy setting. You tab > turn off "Block screenshots". |
+**Protect existing accounts.** The Render test package is `app.jannetra.cloudtest`. Other builds use `app.jannetra`. Use separate emulator profiles when changing servers under one package ID. An incompatible signer can block installation. Clearing data or uninstalling may permanently lose account access.
 
-## Before real users
-Test on 2 or 3 real phones, deploy with https, read the legal checklist (docs/SERVER_SPEC.md, section 10), and name who moderates and how fast.
+### Build for a different Render test service
 
-## Not built yet
-Face and number plate blur, push notifications, live video, account recovery, search across all old reports on the server.
+Use only a service you control. Check [cloud setup](docs/CLOUD.md) first. On Windows, double-click [Build-Cloud-Test.bat](Build-Cloud-Test.bat) and enter only the public HTTPS URL. The script checks the test health response and writes `JanNetra-Cloud-Test.apk` to the project root.
+
+On macOS or Linux, replace the sample hostname with your own lowercase Render hostname and run from `android/`.
+
+```sh
+JANNETRA_TEST_URL=https://your-service.onrender.com bash gradlew :app:assembleDebug
+```
+
+Cloud test builds use HTTPS. Plain HTTP is for local debug testing only. No admin key or hosting credential belongs in an APK.
+
+## Verify the complete flow
+
+1. Submit a [fictional report](docs/ANDROID.md#try-a-complete-report) from the app pointing to your own server.
+2. Record the number. Confirm another test account cannot see the pending report or its photo.
+3. Use the [moderator walkthrough](docs/COMMUNITY.md#moderator-walkthrough) on the **same server**. Review the sample and publish it. Refresh the second account's feed.
+4. Withdraw the sample from the first account. Refresh the second account and confirm the report and photo are no longer available.
+
+## Troubleshooting
+
+| Symptom | Next check |
+| --- | --- |
+| Gradle sync or SDK error | Open the Android folder, select a supported JDK and install SDK 36. Check `ANDROID_HOME` for terminal builds. |
+| Native SQLite dependency fails | Verify Node.js 24 and npm, then run `npm ci` in the server folder. |
+| Port already in use | Choose a free `PORT` in the local environment file and update the app URL and USB forwarding to match. |
+| No connection | Check local health, the build target and any USB forwarding. The default cloud APK cannot reach a laptop server by joining the same Wi-Fi. |
+| The app feels slow | Compare a local sample build with the cloud test. For HTTPS performance testing, the minified `perf` variant uses a debug key. Never publish it. |
+| Need to test updates | Read the [release guide](docs/CLOUD.md#notify-android-testers-of-an-update). GitHub Actions artifacts may use different signing keys. |
+
+[Developer checks](CONTRIBUTING.md#checks-by-component) · [Server settings](docs/SERVER_SPEC.md) · [Public launch requirements](docs/COMMUNITY.md#public-launch-blockers)
