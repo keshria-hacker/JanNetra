@@ -1,6 +1,16 @@
 # Changelog
 
+These entries describe changes in the source. A version listed here may not be deployed or available as a signed GitHub Release. [Test installation](README.md#install-on-your-phone) · [Server checks](docs/CLOUD.md#match-the-server-to-the-app)
+
+## Unreleased documentation
+
+- Added a fictional reporting exercise, moderator walkthrough, privacy limits and public launch requirements.
+- Explained the need for [funding and practical support](docs/SUPPORT.md), how to contribute and how to request a private security contact.
+- Updated the README download to the 0.5.0 main build and separated test artifacts, deployments and signed updates. No app or server code changed.
+
 ## 0.5.0 · Android and server test build
+
+Android version code 8. Use the matching server for the new reporting options.
 
 - Choose from 249 countries and territories or omit the area. Search by local name, English name or country code. Skipping setup no longer selects Delhi. Existing saved areas stay unchanged.
 - Check the currency when reporting an amount. The server supports 162 currency codes. Older clients omit amounts they cannot label correctly.
@@ -46,16 +56,15 @@
 - Added moderator queue counts and report lookup. New comments use a separate reader name in each discussion.
 - Added optional PostgreSQL and private photo storage. See the [cloud setup and recovery guide](docs/CLOUD.md) before changing an existing deployment.
 
-## 0.3.0: defect fixes
+## 0.3.0 · Defect fixes
 
-### Serious
-- App: tapping a report could close it again at once.
-- Server: rate limits were never applied, so anyone could create unlimited accounts and posts.
-- Server: `npm start` did nothing on Windows.
-- App: a server error during sign-in, or a wrong server address, could crash the app.
-- Server: a banned person was given a fresh account automatically.
-- Server: three brand new accounts could hide any report.
-- Server: the sign-in token library had critical security advisories. Upgraded (@fastify/jwt 10).
+### Reliability and access
+
+- Fixed an Android issue that could close a report immediately after opening it.
+- Applied server rate limits and fixed Windows startup with `npm start`.
+- Fixed an Android crash during failed sign-in or when the server address was incorrect.
+- Stopped automatic replacement of banned accounts and prevented newly created accounts from immediately hiding reports through flags.
+- Updated the server authentication dependency to `@fastify/jwt` 10.
 
 ### Privacy and data
 - "Delete my reports" now deletes the photos too. Taken-down photos and comments are no longer served.
