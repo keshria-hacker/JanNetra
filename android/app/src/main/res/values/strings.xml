@@ -7,7 +7,7 @@
     <string name="tab_alerts">Alerts</string>
     <string name="tab_you">You</string>
     <string name="hide">Hide</string>
-    <string name="search_hint">Search reports</string>
+    <string name="search_hint">Search or enter #</string>
     <string name="filter_all">All India</string>
     <string name="filter_following">Following</string>
     <string name="sort_top">Most confirmed</string>
@@ -93,7 +93,7 @@
     <string name="cvc">Central Vigilance Commission</string>
     <string name="hide_hint">Need to hide the app fast? Tap Hide at the top. A plain notes screen covers everything. Tap its title 3 times to come back.</string>
     <string name="sec_data">Your data</string>
-    <string name="copy_reports">Copy my reports</string>
+    <string name="copy_reports">Copy my loaded reports</string>
     <string name="delete_reports">Delete all my reports</string>
     <string name="delete_account">Delete account</string>
     <string name="confirm_reports_body">Your reports will be removed for everyone. This cannot be undone.</string>
@@ -212,4 +212,20 @@
     <string name="unsent_draft">Your draft stays here while the app is open. Check My reports before editing or resending.</string>
     <string name="receipt_title">Report #%1$d received</string>
     <string name="receipt_detail">Use this number to follow the review in My reports and Alerts.</string>
+    <string name="has_photo">With photo</string>
+    <string name="report_status">Report status</string>
+    <string name="report_category">Category</string>
+    <string name="match_count">Matches in loaded reports · %1$d</string>
+    <string name="history_search">Report #, city or category</string>
+    <string name="group_public">Public · %1$d</string>
+    <string name="group_pending">Pending · %1$d</string>
+    <string name="group_hidden">Hidden · %1$d</string>
+    <string name="reset_search">Clear search and filters</string>
+    <string name="show_less">Show fewer</string>
+    <string name="mask_contact">Mask detected details</string>
+    <string name="undo_text_mask">Undo masking</string>
+    <string name="track_number">Track report #%1$d</string>
+    <string name="history_no_match">No match in your latest 50 submissions. Older or withdrawn reports may still appear in Alerts.</string>
+    <string name="copy_notice">This copies your report text from the loaded feed to the clipboard. Other apps may read it. Your account alias is excluded.</string>
+    <string name="dial_missing">This device cannot dial. In an emergency, call 112 from another phone.</string>
 </resources>

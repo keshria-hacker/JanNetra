@@ -7,6 +7,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -110,13 +112,15 @@ fun FeedScreen(vm: AppViewModel, onOpen: (Long) -> Unit) {
     val listState = rememberLazyListState()
     var showFilters by rememberSaveable { mutableStateOf(false) }
     val cityChips = remember { listOf("All", "Following") + Cities }
-    val activeFilters = (if (f.top) 1 else 0) + (if (f.type != null) 1 else 0)
-
-    // Load the next page a little before the end of the list.
-    val size by rememberUpdatedState(items.size)
-    LaunchedEffect(listState) {
-        snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
-            .collect { last -> if (size > 0 && last >= size - 2) vm.loadMore() }
+    val activeFilters = f.count
+    val paging by vm.loadingMore.collectAsStateWithLifecycle()
+    val pageIssue by vm.pageIssue.collectAsStateWithLifecycle()
+    // Filtered pages may have no matches. Let the reader choose how far to search.
+    LaunchedEffect(listState, f, hasMore, pageIssue, loading) {
+        if (f == FeedFilter() && hasMore && pageIssue == null && !loading) {
+            snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
+                .collect { last -> if (last > 0 && last >= listState.layoutInfo.totalItemsCount - 3) vm.loadMore() }
+        }
     }
 
     PullToRefreshBox(isRefreshing = loading, onRefresh = { vm.refresh() }, modifier = Modifier.fillMaxSize()) {
@@ -132,7 +136,7 @@ fun FeedScreen(vm: AppViewModel, onOpen: (Long) -> Unit) {
                 Row(Modifier.padding(start = Space.l, end = Space.xs, top = Space.xs), verticalAlignment = Alignment.CenterVertically) {
                     TextField(
                         value = f.query,
-                        onValueChange = { q -> vm.filter.update { it.copy(query = q) } },
+                        onValueChange = { q -> vm.filter.update { it.copy(query = q.take(100)) } },
                         placeholder = { Text(stringResource(R.string.search_hint)) },
                         leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                         trailingIcon = if (f.query.isEmpty()) null else {
@@ -184,14 +188,17 @@ fun FeedScreen(vm: AppViewModel, onOpen: (Long) -> Unit) {
                     }
                 }
             }
+            if (f != FeedFilter() && items.isNotEmpty()) {
+                item(key = "matches") {
+                    Text(stringResource(R.string.match_count, items.size), Modifier.padding(horizontal = Space.l, vertical = Space.s),
+                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
             if (items.isEmpty() && !loading && status.feedIssue == null) {
                 item(key = "empty", contentType = "empty") {
                     if (f == FeedFilter()) EmptyState(stringResource(R.string.empty_public), stringResource(R.string.review_wait))
                     else {
                         EmptyState(stringResource(R.string.no_matches))
-                        if (hasMore) TextButton(onClick = vm::loadMore, modifier = Modifier.fillMaxWidth()) {
-                            Text(stringResource(R.string.older_reports))
-                        }
                     }
                 }
             }
@@ -205,27 +212,52 @@ fun FeedScreen(vm: AppViewModel, onOpen: (Long) -> Unit) {
                     modifier = Modifier.animateItem(),
                 )
             }
+            if (hasMore && !loading) {
+                item(key = "older") {
+                    Column(Modifier.fillMaxWidth().padding(Space.l), horizontalAlignment = Alignment.CenterHorizontally) {
+                        if (paging) LinearProgressIndicator(Modifier.fillMaxWidth())
+                        else {
+                            pageIssue?.let { Text(it.explanation(), color = MaterialTheme.colorScheme.error) }
+                            OutlinedButton(onClick = vm::loadMore) {
+                                Text(stringResource(if (pageIssue == null) R.string.older_reports else R.string.retry_feed))
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
     if (showFilters) FilterSheet(f, onChange = { g -> vm.filter.update { g(it) } }) { showFilters = false }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun FilterSheet(f: FeedFilter, onChange: ((FeedFilter) -> FeedFilter) -> Unit, onClose: () -> Unit) {
     val all = stringResource(R.string.type_all)
     ModalBottomSheet(onDismissRequest = onClose) {
-        Column(Modifier.padding(horizontal = Space.l).padding(bottom = Space.xl).navigationBarsPadding()) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Space.l).padding(bottom = Space.xl).navigationBarsPadding()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.filters), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                TextButton(onClick = { onChange { it.copy(top = false, type = null) } }) { Text(stringResource(R.string.clear)) }
+                TextButton(onClick = { onChange { FeedFilter(query = it.query, city = it.city) } }) { Text(stringResource(R.string.clear)) }
             }
             Spacer(Modifier.height(Space.s))
-            Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
                 FilterChip(selected = !f.top, onClick = { onChange { it.copy(top = false) } }, label = { Text(stringResource(R.string.sort_latest)) })
                 FilterChip(selected = f.top, onClick = { onChange { it.copy(top = true) } }, label = { Text(stringResource(R.string.sort_top)) })
             }
             Spacer(Modifier.height(Space.l))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                FilterChip(f.savedOnly, { onChange { it.copy(savedOnly = !it.savedOnly) } }, { Text(stringResource(R.string.sec_saved)) })
+                FilterChip(f.photosOnly, { onChange { it.copy(photosOnly = !it.photosOnly) } }, { Text(stringResource(R.string.has_photo)) })
+            }
+            SectionLabel(stringResource(R.string.report_status))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                Status.entries.forEach { status ->
+                    FilterChip(f.status == status, { onChange { it.copy(status = if (it.status == status) null else status) } },
+                        { Text(status.label()) })
+                }
+            }
+            SectionLabel(stringResource(R.string.report_category))
             ChipGroup(listOf(all) + Categories, f.type ?: all) { c -> onChange { it.copy(type = if (c == all) null else c) } }
             Spacer(Modifier.height(Space.l))
             Button(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.done)) }
@@ -443,6 +475,7 @@ fun DetailSheet(id: Long, vm: AppViewModel, p: UserPrefs, say: (String) -> Unit,
                             enabled = !posting && draft.isNotBlank(),
                         ) { Text(stringResource(R.string.post)) }
                     }
+                    if (!posting) ContactTools(draft) { draft = it }
                 }
             }
         }

@@ -84,16 +84,19 @@ internal class ServerReportRepository(
         }
     }
 
-    override suspend fun loadMore() {
-        if (!pages.tryLock()) return
+    override suspend fun loadMore(): RequestIssue? {
+        if (!pages.tryLock()) return null
         try {
-            val c = cursor ?: return
-            val page = call { api.reports(before = c) } ?: return
+            val c = cursor ?: return null
+            val result = request { api.reports(before = c) }
+            val page = result.value ?: return result.issue
             _reports.update { current ->
                 val seen = current.mapTo(mutableSetOf()) { it.id }
                 current + page.items.filter { seen.add(it.id) }.map { it.toReport() }
             }
-            cursor = page.nextCursor
+            // A stale server cursor must not cause endless requests for the same page.
+            cursor = page.nextCursor?.takeIf { it < c }
+            return null
         } finally {
             pages.unlock()
         }

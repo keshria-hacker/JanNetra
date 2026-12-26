@@ -21,7 +21,7 @@ interface ReportRepository {
     suspend fun withdraw(id: Long): Boolean
     suspend fun stats(): PublicStats?
     suspend fun refresh()
-    suspend fun loadMore()
+    suspend fun loadMore(): RequestIssue?
     suspend fun loadComments(id: Long)
     fun forgetRetry() {}
     suspend fun create(n: NewReport): SubmissionResult
@@ -60,7 +60,7 @@ class FakeReportRepository : ReportRepository {
         return true
     }
     override suspend fun stats(): PublicStats? = null
-    override suspend fun loadMore() {}
+    override suspend fun loadMore(): RequestIssue? = null
     override suspend fun loadComments(id: Long) {}
     override suspend fun alias(): String? = null
     override suspend fun newAlias(): String? = null

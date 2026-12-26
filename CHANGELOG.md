@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.2 · Android test build
+
+- Tap a numbered alert or the confirmation after sending a report to check its status. Search the latest 50 submissions by number, category or city in **You → My reports**. Filter by pending, public or hidden.
+- Search the loaded feed with an exact number like `#42`, or combine words across the city, category, office and description. Filter by status, saved reports and photos. Tap a city, category or office in Explore to start a search.
+- Load older results explicitly while filtering. If the connection drops, retry the same page without losing previous matches.
+- Mask detected contact details in the description, office or comments before sending. Undo is available until you edit or leave the field’s screen. Review the remaining text and photos for identifying details.
+- Copying your loaded reports requires confirmation and excludes the account alias. The report text itself can still identify you.
+- Add missing Hindi labels and check translations and PostgreSQL recovery in GitHub Actions.
+
 ## 0.4.1 · Android test build
 
 - Open **You → Server connection** to see the server name, the last time both the feed and alerts loaded, and a button to check again. The free Render service may need a minute to start.

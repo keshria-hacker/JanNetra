@@ -228,4 +228,25 @@ class RepositoryTest {
             runBlocking { request<Unit> { throw CancellationException() } }
         }
     }
+
+    @Test fun olderPageCanRetryWithoutLosingFeedOrDuplicatingRows() = runBlocking {
+        val attempts = AtomicInteger()
+        val repo = backend {
+            when {
+                it.path() == "/v1/alerts" -> 200 to "[]"
+                it.url.queryParameter("before") == null -> 200 to Net.json.encodeToString(FeedDto(listOf(report), 42))
+                attempts.incrementAndGet() == 1 -> 503 to "{}"
+                else -> 200 to Net.json.encodeToString(FeedDto(listOf(report, report.copy(id = 41)), 42))
+            }
+        }
+        repo.refresh()
+        assertEquals(RequestIssue.Service, repo.loadMore())
+        assertTrue(repo.hasMore.value)
+        assertNull(repo.sync.value.feedIssue)
+        assertEquals(42L, repo.reports.value.single().id)
+        assertNull(repo.loadMore())
+        assertEquals(listOf(42L, 41L), repo.reports.value.map { it.id })
+        assertFalse(repo.hasMore.value)
+        assertEquals(2, attempts.get())
+    }
 }

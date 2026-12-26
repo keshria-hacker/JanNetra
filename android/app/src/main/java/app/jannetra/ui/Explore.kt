@@ -38,8 +38,8 @@ fun StatCell(modifier: Modifier, value: String, label: String) {
 @Composable
 private fun BarRow(label: String, value: Int, max: Int, onClick: (() -> Unit)? = null) {
     val base = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
-    Row(base.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.width(112.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+    Row(base.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.width(112.dp), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
         Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
             Box(Modifier.fillMaxWidth(value.toFloat() / max.coerceAtLeast(1)).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
         }
@@ -48,7 +48,7 @@ private fun BarRow(label: String, value: Int, max: Int, onClick: (() -> Unit)? =
 }
 
 @Composable
-fun ExploreScreen(vm: AppViewModel, onCity: (String) -> Unit) {
+fun ExploreScreen(vm: AppViewModel, onFilter: (FeedFilter) -> Unit) {
     val list by vm.reports.collectAsStateWithLifecycle()
     val stats by produceState<PublicStats?>(null, vm) { value = vm.stats() }
     val cities = stats?.cities?.map { it.name to it.n } ?: remember(list) { list.groupingBy { it.city }.eachCount().toList().sortedByDescending { it.second } }
@@ -70,18 +70,18 @@ fun ExploreScreen(vm: AppViewModel, onCity: (String) -> Unit) {
             return@Column
         }
         SectionLabel(stringResource(R.string.explore_cities))
-        cities.forEach { (n, v) -> BarRow(n, v, cities.first().second) { onCity(n) } }
+        cities.forEach { (n, v) -> BarRow(n, v, cities.first().second) { onFilter(FeedFilter(city = n)) } }
         SectionLabel(stringResource(R.string.explore_types))
-        types.forEach { (n, v) -> BarRow(n, v, types.first().second) }
+        types.forEach { (n, v) -> BarRow(n, v, types.first().second) { onFilter(FeedFilter(type = n)) } }
         if (offices.isNotEmpty()) {
             SectionLabel(stringResource(R.string.explore_offices))
-            offices.forEach { (n, v) -> BarRow(n, v, offices.first().second) }
+            offices.forEach { (n, v) -> BarRow(n, v, offices.first().second) { onFilter(FeedFilter(query = n)) } }
         }
     }
 }
 
 @Composable
-fun AlertsScreen(vm: AppViewModel) {
+fun AlertsScreen(vm: AppViewModel, onTrack: (Long) -> Unit) {
     val alerts by vm.alerts.collectAsStateWithLifecycle()
     val status by vm.sync.collectAsStateWithLifecycle()
     val loading = status.refreshing
@@ -100,7 +100,13 @@ fun AlertsScreen(vm: AppViewModel) {
         }
         alerts.forEach { a ->
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Text(a, Modifier.fillMaxWidth().padding(vertical = Space.l))
+            val id = alertReceipt(a)
+            if (id == null) Text(a, Modifier.fillMaxWidth().padding(vertical = Space.l))
+            else Column(Modifier.fillMaxWidth().clickable { onTrack(id) }.padding(vertical = Space.m)) {
+                Text(a)
+                Text(stringResource(R.string.track_number, id), style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = Space.xs))
+            }
         }
     }
 }
