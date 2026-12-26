@@ -41,6 +41,7 @@ import coil3.compose.AsyncImage
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 // ---------- small shared pieces ----------
 
@@ -102,7 +103,7 @@ fun Photo(r: Report, height: Dp) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FeedScreen(vm: AppViewModel, onOpen: (Long) -> Unit) {
+fun FeedScreen(vm: AppViewModel, onResumeDraft: () -> Unit, onOpen: (Long) -> Unit) {
     val items by vm.feed.collectAsStateWithLifecycle()
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val hasMore by vm.hasMore.collectAsStateWithLifecycle()
@@ -111,7 +112,8 @@ fun FeedScreen(vm: AppViewModel, onOpen: (Long) -> Unit) {
     val loading = status.refreshing
     val listState = rememberLazyListState()
     var showFilters by rememberSaveable { mutableStateOf(false) }
-    val cityChips = remember { listOf("All", "Following") + Cities }
+    val cityChips = (listOf("All", "Following", f.city) + prefs?.follow.orEmpty() + Cities).distinct()
+
     val activeFilters = f.count
     val paging by vm.loadingMore.collectAsStateWithLifecycle()
     val pageIssue by vm.pageIssue.collectAsStateWithLifecycle()
@@ -125,6 +127,18 @@ fun FeedScreen(vm: AppViewModel, onOpen: (Long) -> Unit) {
 
     PullToRefreshBox(isRefreshing = loading, onRefresh = { vm.refresh() }, modifier = Modifier.fillMaxSize()) {
         LazyColumn(state = listState, contentPadding = PaddingValues(bottom = Space.xl)) {
+            if (!vm.sending.value && (vm.draftBody.value.isNotBlank() || vm.photoPath.value != null ||
+                    vm.draftOffice.value.isNotBlank() || vm.draftAmount.value.isNotBlank())) {
+                item(key = "draft") {
+                    Surface(onClick = onResumeDraft, color = MaterialTheme.colorScheme.primaryContainer,
+                        shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth().padding(Space.l)) {
+                        Column(Modifier.padding(Space.m)) {
+                            Text(stringResource(R.string.resume_report), style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(R.string.memory_only), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
             item(key = "search", contentType = "search") {
                 Row(Modifier.padding(horizontal = Space.l).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     ScreenTitle(stringResource(R.string.public_feed))
@@ -164,6 +178,9 @@ fun FeedScreen(vm: AppViewModel, onOpen: (Long) -> Unit) {
                     contentPadding = PaddingValues(horizontal = Space.l, vertical = Space.s),
                     horizontalArrangement = Arrangement.spacedBy(Space.s),
                 ) {
+                    item(key = "place-picker") {
+                        PlacePicker(vm, null) { place -> vm.filter.update { it.copy(city = place) } }
+                    }
                     items(cityChips, key = { it }) { c ->
                         FilterChip(
                             selected = f.city == c,
@@ -171,6 +188,7 @@ fun FeedScreen(vm: AppViewModel, onOpen: (Long) -> Unit) {
                             label = {
                                 Text(
                                     when (c) {
+                                        NO_PLACE -> stringResource(R.string.no_place)
                                         "All" -> stringResource(R.string.filter_all)
                                         "Following" -> stringResource(R.string.filter_following)
                                         else -> c
@@ -199,6 +217,11 @@ fun FeedScreen(vm: AppViewModel, onOpen: (Long) -> Unit) {
                     if (f == FeedFilter()) EmptyState(stringResource(R.string.empty_public), stringResource(R.string.review_wait))
                     else {
                         EmptyState(stringResource(R.string.no_matches))
+                        if (f == FeedFilter(query = f.query)) {
+                            exactReceipt(f.query)?.let { id ->
+                                key(id) { Box(Modifier.padding(horizontal = Space.l)) { LookupButton(id, vm, onOpen) } }
+                            }
+                        }
                     }
                 }
             }
@@ -227,12 +250,16 @@ fun FeedScreen(vm: AppViewModel, onOpen: (Long) -> Unit) {
             }
         }
     }
-    if (showFilters) FilterSheet(f, onChange = { g -> vm.filter.update { g(it) } }) { showFilters = false }
+    if (showFilters) {
+        val places by vm.places.collectAsStateWithLifecycle()
+        LaunchedEffect(Unit) { vm.loadPlaces() }
+        FilterSheet(f, places?.categories ?: Categories, onChange = { g -> vm.filter.update { g(it) } }) { showFilters = false }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun FilterSheet(f: FeedFilter, onChange: ((FeedFilter) -> FeedFilter) -> Unit, onClose: () -> Unit) {
+private fun FilterSheet(f: FeedFilter, categories: List<String>, onChange: ((FeedFilter) -> FeedFilter) -> Unit, onClose: () -> Unit) {
     val all = stringResource(R.string.type_all)
     ModalBottomSheet(onDismissRequest = onClose) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Space.l).padding(bottom = Space.xl).navigationBarsPadding()) {
@@ -258,7 +285,7 @@ private fun FilterSheet(f: FeedFilter, onChange: ((FeedFilter) -> FeedFilter) ->
                 }
             }
             SectionLabel(stringResource(R.string.report_category))
-            ChipGroup(listOf(all) + Categories, f.type ?: all) { c -> onChange { it.copy(type = if (c == all) null else c) } }
+            ChipGroup(listOf(all) + categories, f.type ?: all) { c -> onChange { it.copy(type = if (c == all) null else c) } }
             Spacer(Modifier.height(Space.l))
             Button(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.done)) }
         }
@@ -385,7 +412,7 @@ fun DetailSheet(id: Long, vm: AppViewModel, p: UserPrefs, say: (String) -> Unit,
                 Spacer(Modifier.height(Space.s))
                 Narrative(report, preview = false)
                 if (report.hasPhoto) { Spacer(Modifier.height(Space.m)); Photo(report, 220.dp) }
-                report.amount?.let { Text(stringResource(R.string.amount_asked, it), color = muted, modifier = Modifier.padding(top = Space.s)) }
+                report.amount?.let { Text(stringResource(R.string.amount_asked, displayAmount(it)), color = muted, modifier = Modifier.padding(top = Space.s)) }
                 report.office?.let { Text(stringResource(R.string.office_is, it), color = muted) }
                 report.evidenceHash?.let {
                     Text(
@@ -433,7 +460,7 @@ fun DetailSheet(id: Long, vm: AppViewModel, p: UserPrefs, say: (String) -> Unit,
                             Text(stringResource(if (report.city in p.follow) R.string.following_city else R.string.follow_city, report.city))
                         },
                     )
-                    AssistChip(onClick = { copyText(ctx, rtiText(report)); say(rtiMsg) }, label = { Text(stringResource(R.string.draft_rti)) })
+                    if (indianPlace(report.city)) AssistChip(onClick = { copyText(ctx, rtiText(report)); say(rtiMsg) }, label = { Text(stringResource(R.string.draft_rti)) })
                     AssistChip(
                         onClick = { vm.flag(id) },
                         enabled = id !in flagged,
@@ -479,5 +506,28 @@ fun DetailSheet(id: Long, vm: AppViewModel, p: UserPrefs, say: (String) -> Unit,
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun LookupButton(id: Long, vm: AppViewModel, onOpen: (Long) -> Unit) {
+    val scope = rememberCoroutineScope()
+    var busy by remember(id) { mutableStateOf(false) }
+    var issue by remember(id) { mutableStateOf<RequestIssue?>(null) }
+    Column {
+        TextButton(enabled = !busy, onClick = {
+            busy = true
+            issue = null
+            scope.launch {
+                try {
+                    issue = vm.loadReport(id)
+                    if (issue == null) onOpen(id)
+                } finally {
+                    busy = false
+                }
+            }
+        }) { Text(stringResource(R.string.lookup_report, id)) }
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        issue?.let { Text(it.explanation(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
     }
 }

@@ -54,6 +54,7 @@ Next steps: Play Integrity check in `/v1/auth/anonymous` (hook is marked in serv
 | POST /v1/auth/refresh {refreshToken} | New tokens (old refresh token stops working) |
 | GET /v1/me | alias, report count, confirmed count, trusted |
 | POST /v1/me/alias | New random name |
+| GET /v1/places | Public catalog of regions, currencies, categories and whenOptions. Use the exact wire values even when labels are translated. |
 | GET /v1/me/reports | Latest 50 submissions for this account. Includes id, city, category, status, hidden, reviewed, revision, reason and appeal. Appeal values are 0 (unused), 1 (pending) and 2 (completed). Reasons are private. |
 | POST /v1/me/reports/{id}/appeal | Send only `{"revision": 1}` using the revision from history. Returns 204 for the first eligible request by the author of a hidden reviewed report. Malformed requests return 400. Stale, duplicate, unowned and ineligible requests return 409. Refresh history if the response is lost. |
 | DELETE /v1/me/reports/{id} | Withdraw one owned submission. Returns 204 on deletion and 404 for absent or unowned IDs. |
@@ -82,6 +83,12 @@ Next steps: Play Integrity check in `/v1/auth/anonymous` (hook is marked in serv
 
 Status values: 0 in review, 1 verified, 2 sent to authority, 3 action taken.
 Errors are `{ "error": "code" }` with 400, 401, 403, 404, 415 or 429.
+
+### Area and money in 0.5.0
+
+Keep the existing `city` field. Send a supported Indian city, a catalog region such as `France (FR)`, or `Other city` for no specific area. The server accepts only listed choices. Region labels use ISO 3166-1 alpha-2 codes and English display names. The checked-in catalog keeps accepted names stable across runtime upgrades.
+
+Omit unknown amounts. Indian city presets use whole rupees as digits. Regions use a supported currency code, one space and 1–9 ASCII digits, e.g. `EUR 250`. The unspecified area accepts either format for compatibility. On responses, currency-prefixed values appear in `reportedAmount` with `amount: null` so older clients cannot display them as rupees. Legacy rupees remain in `amount`. No currency conversion takes place.
 
 ## 5. Data
 

@@ -9,6 +9,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -48,9 +50,16 @@ import kotlinx.coroutines.withContext
 fun NewReportScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    val category = rememberSaveable { mutableStateOf(Categories[0]) }
-    val city = rememberSaveable { mutableStateOf(p.home) }
-    val whenText = rememberSaveable { mutableStateOf(WhenOptions[0]) }
+    val category = vm.draftCategory
+    val city = remember(p.home) { derivedStateOf { vm.draftCity.value ?: p.home } }
+    // Keep an in-progress report tied to the original city if home changes in Settings.
+    LaunchedEffect(p.home) {
+        snapshotFlow { vm.draftBody.value.isNotBlank() || vm.draftOffice.value.isNotBlank() ||
+            vm.draftAmount.value.isNotBlank() || vm.photoPath.value != null }.collect { started ->
+            if (started && vm.draftCity.value == null) vm.draftCity.value = p.home
+        }
+    }
+    val whenText = vm.draftWhen
     val body = vm.draftBody
     val office = vm.draftOffice
     val amount = vm.draftAmount
@@ -63,6 +72,7 @@ fun NewReportScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit) {
     val sending by vm.sending
     var photoError by remember { mutableStateOf(false) }
     var tooShort by remember { mutableStateOf(false) }
+    var askVoice by remember { mutableStateOf(false) }
     var voiceMissing by remember { mutableStateOf(false) }
     var showSafe by rememberSaveable { mutableStateOf(true) }
 
@@ -132,26 +142,61 @@ fun NewReportScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit) {
                 TextButton(onClick = { showSafe = false }) { Text(stringResource(R.string.got_it)) }
             }
         }
-        Pick(R.string.lbl_kind, Categories, category)
-        Pick(R.string.lbl_where, Cities, city)
+        val catalog by vm.places.collectAsStateWithLifecycle()
+        LaunchedEffect(Unit) { vm.loadPlaces() }
+        Pick(R.string.lbl_kind, catalog?.categories ?: Categories, category)
+        SectionLabel(stringResource(R.string.lbl_where))
+        var newArea by remember { mutableStateOf<String?>(null) }
+        val badAmount = wholeAmount(amount.value) == null
+        fun changeArea(selected: String) {
+            vm.draftCity.value = selected
+            vm.draftCurrency.value = null
+            amount.value = ""
+            newArea = null
+        }
+        PlacePicker(vm, city.value) { selected ->
+            if (selected != city.value) {
+                if (amount.value.isEmpty()) changeArea(selected) else newArea = selected
+            }
+        }
+        newArea?.let { selected ->
+            AlertDialog(onDismissRequest = { newArea = null },
+                title = { Text(stringResource(R.string.change_area)) },
+                text = { Text(stringResource(R.string.area_change)) },
+                confirmButton = {
+                    TextButton(onClick = { changeArea(selected) }) { Text(stringResource(R.string.change_area)) }
+                },
+                dismissButton = { TextButton(onClick = { newArea = null }) { Text(stringResource(R.string.cancel)) } })
+        }
 
         SectionLabel(stringResource(R.string.lbl_what))
         BodyField(body, tooShort) { tooShort = false }
         ContactTools(body.value) { body.value = it }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Counter(body)
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = {
-                try {
-                    vm.awaitingResult = true
-                    speak.launch(
-                        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                            .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-                            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    )
-                } catch (_: ActivityNotFoundException) { voiceMissing = true }
-            }) { Text(stringResource(R.string.speak)) }
+            Box(Modifier.weight(1f)) { Counter(body) }
+            TextButton(onClick = { askVoice = true }) { Text(stringResource(R.string.speak)) }
         }
+        if (askVoice) AlertDialog(
+            onDismissRequest = { askVoice = false },
+            title = { Text(stringResource(R.string.speak)) },
+            text = { Text(stringResource(R.string.voice_notice)) },
+            dismissButton = { TextButton(onClick = { askVoice = false }) { Text(stringResource(R.string.cancel)) } },
+            confirmButton = {
+                TextButton(onClick = {
+                    askVoice = false
+                    voiceMissing = false
+                    try {
+                        vm.awaitingResult = true
+                        speak.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                            .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM))
+                    } catch (_: ActivityNotFoundException) {
+                        vm.awaitingResult = false
+                        voiceMissing = true
+                    }
+                }) { Text(stringResource(R.string.voice_start)) }
+            },
+        )
         if (tooShort) Hint(stringResource(R.string.err_short))
         if (voiceMissing) Hint(stringResource(R.string.voice_missing))
         DupHint(vm, city, category, body, onOpen)
@@ -159,15 +204,29 @@ fun NewReportScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit) {
         SectionLabel(stringResource(R.string.lbl_office))
         TextFieldBox(office, 80)
         ContactTools(office.value) { office.value = it }
-        Pick(R.string.lbl_when, WhenOptions, whenText)
-        SectionLabel(stringResource(R.string.lbl_amount))
+        Pick(R.string.lbl_when, catalog?.whenOptions ?: WhenOptions, whenText)
+        val international = city.value == NO_PLACE || regionCode(city.value) != null
+        val codes = catalog?.currencies.orEmpty()
+        val currency = vm.draftCurrency.value ?: remember(city.value, codes) { suggestedCurrency(city.value, codes) }
+        SectionLabel(stringResource(if (international) R.string.global_amount else R.string.lbl_amount))
+        if (international) {
+            CurrencyPicker(codes, currency) { vm.draftCurrency.value = it }
+            if (catalog == null) TextButton(onClick = vm::loadPlaces) { Text(stringResource(R.string.retry_places)) }
+        }
         OutlinedTextField(
             value = amount.value,
-            onValueChange = { amount.value = it.filter(Char::isDigit).take(9) },
+            onValueChange = { input ->
+                amount.value = wholeAmount(input) ?: input.take(32)
+            },
+            isError = badAmount,
+            enabled = !international || currency != null,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
+
+        if (badAmount) Hint(stringResource(R.string.invalid_amount))
+        if (international && currency == null && catalog != null) Hint(stringResource(R.string.select_currency))
 
         SectionLabel(stringResource(R.string.lbl_photo))
         OutlinedButton(
@@ -210,13 +269,14 @@ fun NewReportScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit) {
             modifier = Modifier.padding(vertical = Space.m))
         if (tooShort) Hint(stringResource(R.string.err_short))
         Button(
-            enabled = !sending && !busy,
+            enabled = !sending && !busy && !badAmount,
             onClick = {
                 val text = body.value.trim()
                 if (text.length < 20) { tooShort = true; return@Button }
                 review = NewReport(
                     alias = p.alias, freshAlias = freshAlias.value, city = city.value, category = category.value,
-                    whenText = whenText.value, body = text, office = office.value.trim(), amount = amount.value,
+                    whenText = whenText.value, body = text, office = office.value.trim(),
+                    amount = amountForReport(city.value, amount.value, currency) ?: return@Button,
                     photoPath = photoPath.value, evidenceHash = photoHash.value, commentsOpen = allowComments.value,
                 )
             },
@@ -236,6 +296,9 @@ fun NewReportScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit) {
             dismissButton = { TextButton(onClick = { discard = false }) { Text(stringResource(R.string.cancel)) } },
         )
         review?.let { draft ->
+            var checked by remember(draft) { mutableStateOf(false) }
+            var previewReady by remember(draft) { mutableStateOf(draft.photoPath == null) }
+            var previewFailed by remember(draft) { mutableStateOf(false) }
             ModalBottomSheet(onDismissRequest = { review = null },
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
                 Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(Space.l),
@@ -245,13 +308,15 @@ fun NewReportScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit) {
                         style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     Text(draft.body)
                     if (draft.office.isNotBlank()) Text(stringResource(R.string.office_is, draft.office))
-                    if (draft.amount.isNotBlank()) Text(stringResource(R.string.amount_asked, draft.amount))
+                    if (draft.amount.isNotBlank()) Text(stringResource(R.string.amount_asked, displayAmount(draft.amount)))
                     draft.photoPath?.let {
                         val request = remember(it) {
                             ImageRequest.Builder(ctx).data(File(it)).memoryCachePolicy(CachePolicy.DISABLED)
                                 .diskCachePolicy(CachePolicy.DISABLED).build()
                         }
                         AsyncImage(model = request, contentDescription = stringResource(R.string.lbl_photo),
+                            onSuccess = { previewReady = true },
+                            onError = { previewReady = false; previewFailed = true },
                             contentScale = ContentScale.Fit, modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp))
                     }
                     HorizontalDivider()
@@ -260,8 +325,16 @@ fun NewReportScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit) {
                     if (PrivacyCheck.containsContact(draft.body) || PrivacyCheck.containsContact(draft.office)) {
                         Text(stringResource(R.string.possible_contact), color = MaterialTheme.colorScheme.error)
                     }
-                    Text(stringResource(R.string.review_identity), style = MaterialTheme.typography.bodyMedium)
-                    Button(onClick = {
+                    if (previewFailed) Hint(stringResource(R.string.photo_failed))
+                    Text(stringResource(R.string.review_visibility), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.review_private), style = MaterialTheme.typography.bodyMedium)
+                    Row(Modifier.fillMaxWidth().toggleable(checked, enabled = previewReady, role = Role.Checkbox,
+                        onValueChange = { checked = it }).padding(vertical = Space.s),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked, onCheckedChange = null, enabled = previewReady)
+                        Text(stringResource(R.string.review_checked), Modifier.weight(1f).padding(start = Space.m))
+                    }
+                    Button(enabled = checked && previewReady, onClick = {
                         review = null
                         vm.create(draft)
                     }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.send_report)) }
@@ -303,7 +376,12 @@ private fun TextFieldBox(state: MutableState<String>, max: Int) {
 
 @Composable
 private fun Counter(body: MutableState<String>) {
-    Text("${body.value.length} / 500", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val remaining = (20 - body.value.trim().length).coerceAtLeast(0)
+    Column {
+        Text("${body.value.length} / 500", style = MaterialTheme.typography.labelSmall)
+        Text(if (remaining == 0) stringResource(R.string.draft_ready) else stringResource(R.string.draft_minimum, remaining),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 
 @Composable

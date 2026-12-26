@@ -22,6 +22,7 @@ import java.util.Date
 
 @Composable
 internal fun RequestIssue.explanation() = stringResource(when (this) {
+    RequestIssue.Unavailable -> R.string.not_public
     RequestIssue.Network -> R.string.connection_network
     RequestIssue.Timeout -> R.string.connection_timeout
     RequestIssue.SecureConnection -> R.string.connection_secure

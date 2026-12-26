@@ -79,34 +79,3 @@ fun ExploreScreen(vm: AppViewModel, onFilter: (FeedFilter) -> Unit) {
         }
     }
 }
-
-@Composable
-fun AlertsScreen(vm: AppViewModel, onTrack: (Long) -> Unit) {
-    val alerts by vm.alerts.collectAsStateWithLifecycle()
-    val status by vm.sync.collectAsStateWithLifecycle()
-    val loading = status.refreshing
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Space.l)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            ScreenTitle(stringResource(R.string.tab_alerts))
-            Spacer(Modifier.weight(1f))
-            if (status.alertsIssue == null) {
-                TextButton(onClick = vm::refresh, enabled = !loading) { Text(stringResource(R.string.refresh_data)) }
-            }
-        }
-        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-        SyncNotice(loading, status.alertsIssue, vm::refresh)
-        if (alerts.isEmpty() && !loading && status.alertsIssue == null) {
-            EmptyState(stringResource(R.string.alerts_empty), stringResource(R.string.alerts_hint))
-        }
-        alerts.forEach { a ->
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            val id = alertReceipt(a)
-            if (id == null) Text(a, Modifier.fillMaxWidth().padding(vertical = Space.l))
-            else Column(Modifier.fillMaxWidth().clickable { onTrack(id) }.padding(vertical = Space.m)) {
-                Text(a)
-                Text(stringResource(R.string.track_number, id), style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = Space.xs))
-            }
-        }
-    }
-}

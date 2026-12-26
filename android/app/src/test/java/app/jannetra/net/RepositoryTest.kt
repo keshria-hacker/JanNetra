@@ -87,7 +87,7 @@ class RepositoryTest {
         repo.refresh()
         assertNull(repo.sync.value.feedIssue)
         assertEquals(RequestIssue.Busy, repo.sync.value.alertsIssue)
-        assertEquals(listOf("A notice"), repo.alerts.value)
+        assertEquals(listOf("A notice"), repo.alerts.value.map { it.notice.text })
         alerts = 200
         repo.refresh()
         assertFalse(repo.sync.value.refreshing)
@@ -266,5 +266,40 @@ class RepositoryTest {
         val body = Buffer()
         sent.body!!.writeTo(body)
         assertEquals("""{"revision":4}""", body.readUtf8())
+    }
+
+    @Test fun explicitLookupLeavesPageCursorAlone() = runBlocking {
+        val repo = backend { req ->
+            when {
+                req.path() == "/v1/alerts" -> 200 to "[]"
+                req.path() == "/v1/reports/2" -> 200 to Net.json.encodeToString(report.copy(id = 2))
+                req.url.queryParameter("before") == "42" -> 200 to Net.json.encodeToString(
+                    FeedDto(listOf(report.copy(id = 40), report.copy(id = 2))))
+                else -> 200 to Net.json.encodeToString(FeedDto(listOf(report), 42))
+            }
+        }
+        repo.refresh()
+        assertEquals(2, requests.size)
+        assertNull(repo.loadReport(2))
+        assertNull(repo.loadReport(2))
+        assertEquals(1, requests.count { it.path() == "/v1/reports/2" })
+        assertNull(repo.loadMore())
+        assertEquals(listOf(42L, 40L, 2L), repo.reports.value.map { it.id })
+        assertFalse(repo.hasMore.value)
+    }
+
+    @Test fun lookupDoesNotDisplayMissingOrMismatchedReports() = runBlocking {
+        val repo = backend {
+            when (it.path()) {
+                "/v1/reports/1" -> 404 to "{}"
+                "/v1/reports/2" -> 200 to Net.json.encodeToString(report)
+                else -> 429 to "{}"
+            }
+        }
+        assertEquals(RequestIssue.Unavailable, repo.loadReport(1))
+        assertEquals(RequestIssue.Incompatible, repo.loadReport(2))
+        assertEquals(RequestIssue.Busy, repo.loadReport(3))
+        assertTrue(repo.reports.value.isEmpty())
+        assertNull(repo.sync.value.feedIssue)
     }
 }

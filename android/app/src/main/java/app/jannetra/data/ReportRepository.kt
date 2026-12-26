@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.update
  */
 interface ReportRepository {
     val reports: StateFlow<List<Report>>
-    val alerts: StateFlow<List<String>>
+    val alerts: StateFlow<List<InboxItem>>
     val sync: StateFlow<SyncStatus>
     val sessionExpired: StateFlow<Boolean>
     suspend fun abandonExpiredSession(): Boolean
@@ -22,6 +22,8 @@ interface ReportRepository {
     suspend fun withdraw(id: Long): Boolean
     suspend fun stats(): PublicStats?
     suspend fun refresh()
+    suspend fun loadReport(id: Long): RequestIssue? =
+        if (reports.value.any { it.id == id }) null else RequestIssue.Unavailable
     suspend fun loadMore(): RequestIssue?
     suspend fun loadComments(id: Long)
     fun forgetRetry() {}
@@ -40,11 +42,11 @@ interface ReportRepository {
 class FakeReportRepository : ReportRepository {
     private val state = MutableStateFlow(seed())
     override val reports: StateFlow<List<Report>> = state.asStateFlow()
-    override val alerts: StateFlow<List<String>> = MutableStateFlow(
-        listOf(
-            "Your report about the RTO clerk in Bhopal was sent to the authority.",
-            "61 people confirmed your report.",
-        )
+    override val alerts: StateFlow<List<InboxItem>> = MutableStateFlow(
+        inboxItems(listOf(
+            Notice("Your report about the RTO clerk in Bhopal was sent to the authority."),
+            Notice("61 people confirmed your report."),
+        ))
     )
     override val sync = MutableStateFlow(SyncStatus())
     override val sessionExpired = MutableStateFlow(false)

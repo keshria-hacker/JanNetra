@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.5.0 · Android and server test build
+
+- Choose from 249 countries and territories or omit the area. Search by local name, English name or country code. Skipping setup no longer selects Delhi. Existing saved areas stay unchanged.
+- Check the currency when reporting an amount. The server supports 162 currency codes. Older clients omit amounts they cannot label correctly.
+- Added procurement, public works, courts, elections and licensing. Reports can also cover older incidents and uncertain dates.
+- India-specific guidance depends on the selected area. The app does not request GPS permission.
+- Deploy the server update to enable the new choices. Existing reports require no schema change.
+
+## 0.4.4 · Android test build
+
+- Alerts now show timestamps when available, an unread count and related updates by report number. Opening a numbered alert marks it read. Read markers are local fingerprints, capped to the loaded inbox when updated. The first upgrade starts with an unread inbox.
+- Saved report numbers remain available even after refreshing the feed. Older reports can be fetched individually, and unavailable bookmarks can be removed. Typing a search does not trigger a server lookup.
+- Continue an in-memory draft from Feed. Sending or discarding clears its category, location and timing for the next report.
+- Review the full photo preview and confirm the privacy check before sending. Voice input prompts before opening the device speech service.
+- Existing server APIs are sufficient for these changes. Second reviews still require server 0.4.3 or later.
+
 ## 0.4.3 · Community review test
 
 - Reports submitted in production start private even when the development override is set. Existing reports keep their visibility.

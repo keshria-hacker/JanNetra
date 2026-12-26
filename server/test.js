@@ -239,7 +239,7 @@ assert.equal((await change({ hidden:0 })).statusCode,409);
 assert.equal((await queue('visible')).length,0);
 await held.close();
 const cloudKey = crypto.randomUUID();
-const cloud = await build({ APK_VERSION_CODE:"3", APK_RELEASE_TAG:"v0.4.0", DB_FILE: ':memory:', UPLOAD_DIR: dir + '/test-host',
+const cloud = await build({ REPORTS_PER_HOUR:'20', APK_VERSION_CODE:"3", APK_RELEASE_TAG:"v0.4.0", DB_FILE: ':memory:', UPLOAD_DIR: dir + '/test-host',
   RENDER_TEST:'1', REVIEW_FIRST:'0', NODE_ENV:'production',
   ADMIN_KEY:cloudKey, JWT_SECRET:crypto.randomUUID() });
 assert.deepEqual((await cloud.inject('/health')).json(), { ok:true, service:'jannetra-test' });
@@ -262,6 +262,44 @@ assert.equal((await cloudReview({revision:0,hidden:1})).statusCode,400);
 assert.equal((await cloudReview({revision:0,hidden:1,reason:'scope'})).statusCode,200);
 assert.equal((await cloud.inject({url:'/v1/reports',headers:asUser(tester)})).json().items.length,0);
 ok('hosted review requires a current revision and a private reason when hiding');
+const catalog = (await cloud.inject('/v1/places')).json();
+assert.equal(new Set(catalog.regions).size,249);
+assert.ok(catalog.regions.includes('France (FR)') && catalog.regions.includes('India (IN)'));
+assert.ok(catalog.currencies.includes('USD') && catalog.currencies.includes('EUR'));
+const globalPost = (city, amount) => cloud.inject({method:'POST', url:'/v1/reports',headers:asUser(tester),
+  payload:{city,amount,body:'Synthetic office requested a fee for a form.',category:'Other',whenText:'Today'}});
+const intl = await globalPost('France (FR)','EUR 250');
+assert.equal(intl.statusCode,201);
+assert.equal(intl.json().reportedAmount,'EUR 250');
+assert.equal(intl.json().amount,null);
+const intlId = intl.json().id;
+assert.equal((await cloud.inject({url:'/v1/reports/'+intlId,headers:asUser(tester)})).statusCode,404);
+const queueRow = (await cloud.inject({url:'/admin/queue?show=todo',headers:{'x-admin-key':cloudKey}})).json()[0];
+assert.equal(queueRow.amount,'EUR 250');
+assert.equal(queueRow.city,'France (FR)');
+assert.equal((await cloud.inject({method:'POST',url:'/admin/reports/'+intlId,headers:{'x-admin-key':cloudKey},
+  payload:{hidden:0,revision:queueRow.revision}})).statusCode,200);
+const world = (await cloud.inject({url:'/v1/reports?city=France%20%28FR%29', headers:asUser(tester)})).json();
+assert.equal(world.items.length,1);
+assert.equal(world.items[0].amount,null);
+assert.equal(world.items[0].reportedAmount,'EUR 250');
+assert.equal((await cloud.inject({url:'/v1/stats',headers:asUser(tester)})).json().cities[0].name,'France (FR)');
+ok('country-level reporting, approval, feed and legacy currency separation');
+for (const [city,amount] of [['France (FR)','250'],['France (FR)','XYZ 250'],['France (FR)','EUR 12.50'],
+  ['France (FR)','EUR 1234567890'],['Example street 123 (FR)','EUR 2'],['Mumbai','USD 250']]) {
+  assert.equal((await globalPost(city,amount)).statusCode,400);
+}
+const legacyMoney = await globalPost('Mumbai','750');
+assert.equal(legacyMoney.json().reportedAmount,null);
+assert.equal(legacyMoney.json().amount,'750');
+assert.equal((await globalPost('Brazil (BR)',null)).statusCode,201);
+const noLocation = await cloud.inject({method:'POST',url:'/v1/reports',headers:asUser(tester),
+  payload:{city:'Other city',amount:'JPY 100',category:'Procurement',whenText:'Earlier',body}});
+assert.equal(noLocation.statusCode,201);
+assert.equal(noLocation.json().reportedAmount,'JPY 100');
+assert.equal(noLocation.json().amount,null);
+assert.ok(catalog.categories.includes('Procurement') && catalog.whenOptions.includes('Earlier'));
+ok('allowlisted area and currency, whole units and Indian report compatibility');
 await cloud.close();
 ok('cloud test health, moderation gate and private defaults');
 ok('review-first visibility, minimized queue, validation and ban');

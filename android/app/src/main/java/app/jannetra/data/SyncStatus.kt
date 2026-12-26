@@ -1,7 +1,7 @@
 package app.jannetra.data
 
 enum class RequestIssue {
-    Network, Timeout, SecureConnection, Busy, Service, Access, Rejected, Incompatible, Photo
+    Unavailable, Network, Timeout, SecureConnection, Busy, Service, Access, Rejected, Incompatible, Photo
 }
 
 /** Only a refresh changes these results. Optional calls and local reads are independent. */
