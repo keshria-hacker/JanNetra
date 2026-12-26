@@ -24,7 +24,7 @@ internal class ServerReportRepository(
     constructor(ctx: Context, baseUrl: String) : this(Session(ctx, baseUrl), baseUrl)
 
     private val _reports = MutableStateFlow<List<Report>>(emptyList())
-    private val _alerts = MutableStateFlow<List<String>>(emptyList())
+    private val _alerts = MutableStateFlow<List<InboxItem>>(emptyList())
     private val _sync = MutableStateFlow(SyncStatus())
     override val reports = _reports.asStateFlow()
     override val alerts = _alerts.asStateFlow()
@@ -74,7 +74,7 @@ internal class ServerReportRepository(
                         cursor = page.nextCursor
                     }
                     val notices = alerts.await()
-                    notices.value?.let { list -> _alerts.value = list.map { it.text } }
+                    notices.value?.let { list -> _alerts.value = inboxItems(list) }
                     _sync.update { it.completed(feed.issue, notices.issue, System.currentTimeMillis()) }
                 }
             }
@@ -82,6 +82,25 @@ internal class ServerReportRepository(
             _sync.update { it.copy(refreshing = false) }
             refreshLock.unlock()
         }
+    }
+
+    // Only on an explicit lookup. Keep the paging cursor independent of this single row.
+    override suspend fun loadReport(id: Long): RequestIssue? = pages.withLock {
+        if (id <= 0) return@withLock RequestIssue.Unavailable
+        if (_reports.value.any { it.id == id }) return@withLock null
+        val row = try {
+            api.report(id)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: retrofit2.HttpException) {
+            return@withLock if (e.code() == 404) RequestIssue.Unavailable else e.issue()
+        } catch (e: Exception) {
+            return@withLock e.issue()
+        }
+        if (row.id != id) return@withLock RequestIssue.Incompatible
+        val report = row.toReport()
+        _reports.update { rows -> (rows + report).sortedByDescending { it.id } }
+        null
     }
 
     override suspend fun loadMore(): RequestIssue? {
@@ -92,7 +111,7 @@ internal class ServerReportRepository(
             val page = result.value ?: return result.issue
             _reports.update { current ->
                 val seen = current.mapTo(mutableSetOf()) { it.id }
-                current + page.items.filter { seen.add(it.id) }.map { it.toReport() }
+                (current + page.items.filter { seen.add(it.id) }.map { it.toReport() }).sortedByDescending { it.id }
             }
             // A stale server cursor must not cause endless requests for the same page.
             cursor = page.nextCursor?.takeIf { it < c }

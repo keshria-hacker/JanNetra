@@ -41,6 +41,7 @@ import coil3.compose.AsyncImage
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 // ---------- small shared pieces ----------
 
@@ -102,7 +103,7 @@ fun Photo(r: Report, height: Dp) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FeedScreen(vm: AppViewModel, onOpen: (Long) -> Unit) {
+fun FeedScreen(vm: AppViewModel, onResumeDraft: () -> Unit, onOpen: (Long) -> Unit) {
     val items by vm.feed.collectAsStateWithLifecycle()
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val hasMore by vm.hasMore.collectAsStateWithLifecycle()
@@ -125,6 +126,18 @@ fun FeedScreen(vm: AppViewModel, onOpen: (Long) -> Unit) {
 
     PullToRefreshBox(isRefreshing = loading, onRefresh = { vm.refresh() }, modifier = Modifier.fillMaxSize()) {
         LazyColumn(state = listState, contentPadding = PaddingValues(bottom = Space.xl)) {
+            if (!vm.sending.value && (vm.draftBody.value.isNotBlank() || vm.photoPath.value != null ||
+                    vm.draftOffice.value.isNotBlank() || vm.draftAmount.value.isNotBlank())) {
+                item(key = "draft") {
+                    Surface(onClick = onResumeDraft, color = MaterialTheme.colorScheme.primaryContainer,
+                        shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth().padding(Space.l)) {
+                        Column(Modifier.padding(Space.m)) {
+                            Text(stringResource(R.string.resume_report), style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(R.string.memory_only), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
             item(key = "search", contentType = "search") {
                 Row(Modifier.padding(horizontal = Space.l).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     ScreenTitle(stringResource(R.string.public_feed))
@@ -199,6 +212,11 @@ fun FeedScreen(vm: AppViewModel, onOpen: (Long) -> Unit) {
                     if (f == FeedFilter()) EmptyState(stringResource(R.string.empty_public), stringResource(R.string.review_wait))
                     else {
                         EmptyState(stringResource(R.string.no_matches))
+                        if (f == FeedFilter(query = f.query)) {
+                            exactReceipt(f.query)?.let { id ->
+                                key(id) { Box(Modifier.padding(horizontal = Space.l)) { LookupButton(id, vm, onOpen) } }
+                            }
+                        }
                     }
                 }
             }
@@ -479,5 +497,28 @@ fun DetailSheet(id: Long, vm: AppViewModel, p: UserPrefs, say: (String) -> Unit,
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun LookupButton(id: Long, vm: AppViewModel, onOpen: (Long) -> Unit) {
+    val scope = rememberCoroutineScope()
+    var busy by remember(id) { mutableStateOf(false) }
+    var issue by remember(id) { mutableStateOf<RequestIssue?>(null) }
+    Column {
+        TextButton(enabled = !busy, onClick = {
+            busy = true
+            issue = null
+            scope.launch {
+                try {
+                    issue = vm.loadReport(id)
+                    if (issue == null) onOpen(id)
+                } finally {
+                    busy = false
+                }
+            }
+        }) { Text(stringResource(R.string.lookup_report, id)) }
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        issue?.let { Text(it.explanation(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
     }
 }

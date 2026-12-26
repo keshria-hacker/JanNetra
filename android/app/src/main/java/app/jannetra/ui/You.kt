@@ -26,7 +26,7 @@ fun YouScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit, say: (Stri
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     var confirm by remember { mutableStateOf<String?>(null) }
     val mine = all.filter { it.mine }
-    val saved = all.filter { it.id.toString() in p.saved }
+    val saved = remember(p.saved) { p.saved.mapNotNull { it.toLongOrNull() }.sortedDescending() }
     val noDialer = stringResource(R.string.dial_missing)
     val copiedMsg = stringResource(R.string.copied)
 
@@ -44,9 +44,30 @@ fun YouScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit, say: (Stri
         ConnectionDetails(vm)
         SectionLabel(stringResource(R.string.sec_saved))
         if (saved.isEmpty()) Text(stringResource(R.string.saved_empty), color = muted)
-        saved.forEach { r ->
-            Text(r.title, Modifier.fillMaxWidth().clickable { onOpen(r.id) }.padding(vertical = 10.dp), fontWeight = FontWeight.Medium)
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        if (saved.isNotEmpty()) {
+            val loaded = remember(all) { all.associateBy { it.id } }
+            var limit by remember { mutableIntStateOf(3) }
+            if (saved.any { it !in loaded }) Text(stringResource(R.string.saved_lookup_note),
+                color = muted, style = MaterialTheme.typography.bodySmall)
+            saved.take(limit).forEach { id ->
+                key(id) {
+                    val row = loaded[id]
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) {
+                            if (row != null) Text("#$id  ·  ${row.title}",
+                                Modifier.fillMaxWidth().clickable { onOpen(id) }.padding(vertical = Space.l),
+                                fontWeight = FontWeight.Medium)
+                            else LookupButton(id, vm, onOpen)
+                        }
+                        TextButton(onClick = { vm.toggle(Keys.saved, id.toString()) }) {
+                            Text(stringResource(R.string.remove_saved))
+                        }
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                }
+            }
+            if (limit < saved.size) TextButton(onClick = { limit += 5 }) { Text(stringResource(R.string.show_more)) }
+            if (limit > 3) TextButton(onClick = { limit = 3 }) { Text(stringResource(R.string.show_less)) }
         }
 
         SectionLabel(stringResource(R.string.updates))

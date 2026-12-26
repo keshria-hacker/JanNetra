@@ -33,8 +33,8 @@ android {
         manifestPlaceholders["allowLocalHttp"] = (testUrl == null).toString()
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "0.4.3"
+        versionCode = 7
+        versionName = "0.4.4"
         // Leave blank to run on built-in sample data. Example: -PapiBaseUrl=http://10.0.2.2:8787/
         buildConfigField("String", "API_BASE_URL", "\"$apiUrl\"")
     }

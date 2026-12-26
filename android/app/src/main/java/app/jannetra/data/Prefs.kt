@@ -15,6 +15,7 @@ object Keys {
     val alias = stringPreferencesKey("alias")
     val theme = stringPreferencesKey("theme")
     val home = stringPreferencesKey("home")
+    val readAlerts = stringSetPreferencesKey("readAlerts")
     val saved = stringSetPreferencesKey("saved")
     val follow = stringSetPreferencesKey("follow")
     val confirmed = stringSetPreferencesKey("confirmed")
@@ -30,6 +31,7 @@ data class UserPrefs(
     val alias: String = "",
     val theme: String = "auto",
     val home: String = "Delhi",
+    val readAlerts: Set<String> = emptySet(),
     val saved: Set<String> = emptySet(),
     val follow: Set<String> = emptySet(),
     val confirmed: Set<String> = emptySet(),
@@ -46,6 +48,7 @@ class PrefsStore(private val ctx: Context) {
             alias = p[Keys.alias] ?: "",
             theme = p[Keys.theme] ?: "auto",
             home = p[Keys.home] ?: "Delhi",
+            readAlerts = p[Keys.readAlerts].orEmpty(),
             saved = p[Keys.saved] ?: emptySet(),
             follow = p[Keys.follow] ?: emptySet(),
             confirmed = p[Keys.confirmed] ?: emptySet(),

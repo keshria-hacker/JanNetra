@@ -84,6 +84,8 @@ fun MainShell(p: UserPrefs, vm: AppViewModel) {
     LaunchedEffect(Unit) { vm.events.collect { say(ctx.getString(it)) } }
 
     var tracking by remember { mutableStateOf<Long?>(null) }
+    val notices by vm.alerts.collectAsStateWithLifecycle()
+    val unread = notices.count { it.key !in p.readAlerts }
     val receipt by vm.receipt.collectAsStateWithLifecycle()
     receipt?.let { number ->
         val done = {
@@ -137,6 +139,10 @@ fun MainShell(p: UserPrefs, vm: AppViewModel) {
                                     MaterialTheme.shapes.medium), contentAlignment = Alignment.Center) {
                                     Icon(d.icon, null, tint = MaterialTheme.colorScheme.onPrimary)
                                 }
+                            } else if (d == Dest.Alerts && unread > 0) {
+                                BadgedBox(badge = { Badge { Text(unread.toString()) } }) {
+                                    Icon(d.icon, contentDescription = stringResource(R.string.inbox_count, unread))
+                                }
                             } else Icon(d.icon, contentDescription = null)
                         },
                         colors = NavigationBarItemDefaults.colors(
@@ -152,13 +158,13 @@ fun MainShell(p: UserPrefs, vm: AppViewModel) {
     ) { pad ->
         Box(Modifier.padding(pad).fillMaxSize()) {
             tabs.SaveableStateProvider(tab) { when (tab) {
-                Dest.Feed -> FeedScreen(vm, onOpen = { openId = it })
+                Dest.Feed -> FeedScreen(vm, onResumeDraft = { tab = Dest.Report }, onOpen = { openId = it })
                 Dest.Explore -> ExploreScreen(vm) { filter ->
                     vm.filter.value = filter
                     tab = Dest.Feed
                 }
                 Dest.Report -> NewReportScreen(vm, p, onOpen = { openId = it })
-                Dest.Alerts -> AlertsScreen(vm) { tracking = it }
+                Dest.Alerts -> AlertsScreen(vm, p.readAlerts) { tracking = it }
                 Dest.You -> YouScreen(vm, p, onOpen = { openId = it }, say = say)
             } }
         }

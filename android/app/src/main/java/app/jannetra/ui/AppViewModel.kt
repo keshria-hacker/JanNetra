@@ -28,10 +28,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     val prefs: StateFlow<UserPrefs?> = store.flow.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val reports: StateFlow<List<Report>> = repo.reports
-    val alerts: StateFlow<List<String>> = repo.alerts
+    val alerts = repo.alerts
+
+    fun markAlerts(targets: Set<String>, read: Boolean) {
+        if (endingSession.value) return
+        edit {
+            if (!endingSession.value) {
+                this[Keys.readAlerts] = readMarkers(this[Keys.readAlerts].orEmpty(), alerts.value, targets, read)
+            }
+        }
+    }
     val hasMore = repo.hasMore
     val historyRevision = MutableStateFlow(0)
     val withdrawing = MutableStateFlow(false)
+    suspend fun loadReport(id: Long) = repo.loadReport(id)
     suspend fun history() = repo.history()
     suspend fun stats() = repo.stats()
 
@@ -87,6 +97,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val photoHash = mutableStateOf<String?>(null)
     val freshAlias = mutableStateOf(true)
     val allowComments = mutableStateOf(false)
+    val draftCategory = mutableStateOf(Categories.first())
+    val draftCity = mutableStateOf<String?>(null)
+    val draftWhen = mutableStateOf(WhenOptions.first())
     val draftBody = mutableStateOf("")
     val draftOffice = mutableStateOf("")
     val draftAmount = mutableStateOf("")
@@ -98,6 +111,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun clearDraft() {
+        draftCategory.value = Categories.first()
+        draftCity.value = null
+        draftWhen.value = WhenOptions.first()
         draftBody.value = ""
         draftOffice.value = ""
         draftAmount.value = ""
@@ -297,6 +313,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 else {
                     remove(Keys.alias)
                     remove(Keys.saved)
+                    remove(Keys.readAlerts)
                     remove(Keys.confirmed)
                     remove(Keys.draft)
                     remove(Keys.onboarded)

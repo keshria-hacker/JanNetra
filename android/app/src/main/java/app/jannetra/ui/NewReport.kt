@@ -9,6 +9,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -48,9 +50,16 @@ import kotlinx.coroutines.withContext
 fun NewReportScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    val category = rememberSaveable { mutableStateOf(Categories[0]) }
-    val city = rememberSaveable { mutableStateOf(p.home) }
-    val whenText = rememberSaveable { mutableStateOf(WhenOptions[0]) }
+    val category = vm.draftCategory
+    val city = remember(p.home) { derivedStateOf { vm.draftCity.value ?: p.home } }
+    // Keep an in-progress report tied to the original city if home changes in Settings.
+    LaunchedEffect(p.home) {
+        snapshotFlow { vm.draftBody.value.isNotBlank() || vm.draftOffice.value.isNotBlank() ||
+            vm.draftAmount.value.isNotBlank() || vm.photoPath.value != null }.collect { started ->
+            if (started && vm.draftCity.value == null) vm.draftCity.value = p.home
+        }
+    }
+    val whenText = vm.draftWhen
     val body = vm.draftBody
     val office = vm.draftOffice
     val amount = vm.draftAmount
@@ -63,6 +72,7 @@ fun NewReportScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit) {
     val sending by vm.sending
     var photoError by remember { mutableStateOf(false) }
     var tooShort by remember { mutableStateOf(false) }
+    var askVoice by remember { mutableStateOf(false) }
     var voiceMissing by remember { mutableStateOf(false) }
     var showSafe by rememberSaveable { mutableStateOf(true) }
 
@@ -133,25 +143,37 @@ fun NewReportScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit) {
             }
         }
         Pick(R.string.lbl_kind, Categories, category)
-        Pick(R.string.lbl_where, Cities, city)
+        SectionLabel(stringResource(R.string.lbl_where))
+        ChipGroup(Cities, city.value) { vm.draftCity.value = it }
 
         SectionLabel(stringResource(R.string.lbl_what))
         BodyField(body, tooShort) { tooShort = false }
         ContactTools(body.value) { body.value = it }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Counter(body)
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = {
-                try {
-                    vm.awaitingResult = true
-                    speak.launch(
-                        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                            .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-                            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    )
-                } catch (_: ActivityNotFoundException) { voiceMissing = true }
-            }) { Text(stringResource(R.string.speak)) }
+            Box(Modifier.weight(1f)) { Counter(body) }
+            TextButton(onClick = { askVoice = true }) { Text(stringResource(R.string.speak)) }
         }
+        if (askVoice) AlertDialog(
+            onDismissRequest = { askVoice = false },
+            title = { Text(stringResource(R.string.speak)) },
+            text = { Text(stringResource(R.string.voice_notice)) },
+            dismissButton = { TextButton(onClick = { askVoice = false }) { Text(stringResource(R.string.cancel)) } },
+            confirmButton = {
+                TextButton(onClick = {
+                    askVoice = false
+                    voiceMissing = false
+                    try {
+                        vm.awaitingResult = true
+                        speak.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                            .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM))
+                    } catch (_: ActivityNotFoundException) {
+                        vm.awaitingResult = false
+                        voiceMissing = true
+                    }
+                }) { Text(stringResource(R.string.voice_start)) }
+            },
+        )
         if (tooShort) Hint(stringResource(R.string.err_short))
         if (voiceMissing) Hint(stringResource(R.string.voice_missing))
         DupHint(vm, city, category, body, onOpen)
@@ -236,6 +258,9 @@ fun NewReportScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit) {
             dismissButton = { TextButton(onClick = { discard = false }) { Text(stringResource(R.string.cancel)) } },
         )
         review?.let { draft ->
+            var checked by remember(draft) { mutableStateOf(false) }
+            var previewReady by remember(draft) { mutableStateOf(draft.photoPath == null) }
+            var previewFailed by remember(draft) { mutableStateOf(false) }
             ModalBottomSheet(onDismissRequest = { review = null },
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
                 Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(Space.l),
@@ -252,6 +277,8 @@ fun NewReportScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit) {
                                 .diskCachePolicy(CachePolicy.DISABLED).build()
                         }
                         AsyncImage(model = request, contentDescription = stringResource(R.string.lbl_photo),
+                            onSuccess = { previewReady = true },
+                            onError = { previewReady = false; previewFailed = true },
                             contentScale = ContentScale.Fit, modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp))
                     }
                     HorizontalDivider()
@@ -260,8 +287,16 @@ fun NewReportScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit) {
                     if (PrivacyCheck.containsContact(draft.body) || PrivacyCheck.containsContact(draft.office)) {
                         Text(stringResource(R.string.possible_contact), color = MaterialTheme.colorScheme.error)
                     }
-                    Text(stringResource(R.string.review_identity), style = MaterialTheme.typography.bodyMedium)
-                    Button(onClick = {
+                    if (previewFailed) Hint(stringResource(R.string.photo_failed))
+                    Text(stringResource(R.string.review_visibility), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.review_private), style = MaterialTheme.typography.bodyMedium)
+                    Row(Modifier.fillMaxWidth().toggleable(checked, enabled = previewReady, role = Role.Checkbox,
+                        onValueChange = { checked = it }).padding(vertical = Space.s),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked, onCheckedChange = null, enabled = previewReady)
+                        Text(stringResource(R.string.review_checked), Modifier.weight(1f).padding(start = Space.m))
+                    }
+                    Button(enabled = checked && previewReady, onClick = {
                         review = null
                         vm.create(draft)
                     }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.send_report)) }
@@ -303,7 +338,12 @@ private fun TextFieldBox(state: MutableState<String>, max: Int) {
 
 @Composable
 private fun Counter(body: MutableState<String>) {
-    Text("${body.value.length} / 500", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val remaining = (20 - body.value.trim().length).coerceAtLeast(0)
+    Column {
+        Text("${body.value.length} / 500", style = MaterialTheme.typography.labelSmall)
+        Text(if (remaining == 0) stringResource(R.string.draft_ready) else stringResource(R.string.draft_minimum, remaining),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 
 @Composable

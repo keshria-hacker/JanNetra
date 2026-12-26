@@ -61,3 +61,10 @@ internal fun List<Submission>.findReports(query: String, visibility: Visibility?
 private val alertReference = Regex("""\breport #(\d+)\b""", RegexOption.IGNORE_CASE)
 internal fun alertReceipt(message: String): Long? =
     alertReference.find(message)?.groupValues?.get(1)?.toLongOrNull()?.takeIf { it > 0 }
+
+internal fun exactReceipt(query: String): Long? {
+    val text = query.trim()
+    if (!text.startsWith('#')) return null
+    val digits = text.drop(1)
+    return digits.takeIf { it.all(Char::isDigit) }?.toLongOrNull()?.takeIf { it in 1..9007199254740991L }
+}
