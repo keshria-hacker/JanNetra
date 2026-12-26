@@ -1,19 +1,21 @@
 # JanNetra
 
-Report corruption in your community and track the review on Android. JanNetra asks for no name, phone number or email.
+JanNetra is an independent Android app for reporting suspected corruption and tracking community review. You can submit a report without giving your name, phone number or email.
+
+JanNetra does not file an official complaint or contact emergency services. If you are in immediate danger, contact local emergency services when safe.
 
 > [!WARNING]
 > **Use fictional reports and sample photos only.** JanNetra is under development. Published reports and photos are public. Test data can disappear, and anonymity is not guaranteed.
 
-[![Download Android APK](docs/download-android.svg)](https://github.com/keshria-hacker/JanNetra/actions/runs/51955883382/artifacts/17915450789)
+[![Download Android APK](docs/download-android.svg)](https://github.com/keshria-hacker/JanNetra/actions/runs/51958726809/artifacts/17916611195)
 
-**Android 8.0+** · Test build 0.4.4 · 14.3 MB APK · GitHub sign-in required
+**Android 8.0+** · Test build 0.5.0 · 14.3 MB APK · GitHub sign-in required
 
 ## Install on your phone
 
-1. Sign in to GitHub in your browser and tap [Download Android APK](https://github.com/keshria-hacker/JanNetra/actions/runs/51955883382/artifacts/17915450789). The APK downloads directly.
+1. Sign in to GitHub in your browser and tap [Download Android APK](https://github.com/keshria-hacker/JanNetra/actions/runs/51958726809/artifacts/17916611195). The APK downloads directly.
 2. Open `JanNetra-Android-Test.apk` in **Downloads** and tap **Install**. If Android asks, allow installs from that browser or file manager. You can switch the permission off afterward.
-3. Open **JanNetra**. Choose a city or tap **Skip for now**, then tap **Start**.
+3. Open **JanNetra**. Choose a default area or tap **Skip for now**, then tap **Start**.
 
 GitHub sign-in is only for the download. JanNetra connects to the Render test server over Wi-Fi or mobile data. No QR code or computer is needed.
 
@@ -22,19 +24,27 @@ GitHub sign-in is only for the download. JanNetra connects to the Render test se
 <details>
 <summary>Verify the download or find a newer build</summary>
 
-This is a debug-signed test APK. Its [GitHub build](https://github.com/keshria-hacker/JanNetra/actions/runs/51955883382) recorded this SHA-256 checksum for the file linked above.
+This is a debug-signed test APK. Its [GitHub build](https://github.com/keshria-hacker/JanNetra/actions/runs/51958726809) recorded this SHA-256 checksum for the file linked above.
 
 ```text
-f8abb4791fb36c3502601fcc1e993799fde37c98170860a31bcd4180671b941e
+00e08b82ba093660c94f47bb65391a8e7c231c52350856893fe239eac1e6e0de
 ```
 
 GitHub schedules this test download to expire on March 26, 2027. If the link stops working, open [builds from main](https://github.com/keshria-hacker/JanNetra/actions/workflows/build.yml?query=branch%3Amain), select a successful build and tap **JanNetra-Android-Test.apk** under **Artifacts**. Each build has its own checksum and may use a different signing key.
 
 </details>
 
+## Choose what to share
+
+- **Area** — Search for a country or territory by name or two-letter code, such as `FR`. Choose **No specific area** to leave it out. The app does not request GPS access. Change your choice under **You → Default report area**.
+- **Money** — Leave the amount blank if it is unknown. Otherwise, check the currency and enter whole units. For example, enter `250` and choose `EUR` for 250 euros.
+- **Time** — Choose **Earlier** for an older incident or **Not sure** if you cannot recall when it happened.
+
+**Only seeing Indian cities?** The full list of 249 countries and territories requires both Android and server version 0.5.0. The app keeps the original choices when it cannot load the list. Check **You → Server connection**. The interface is available in English and Hindi.
+
 ## Send a test report
 
-1. Tap **Report**. Choose a category and city, then describe a fictional incident in 20–500 characters.
+1. Tap **Report**. Choose a category and check the area, then describe a fictional incident in 20–500 characters.
 2. To include a sample photo, tap **Add a photo**. Choose **Cover private details**, drag over faces or number plates and tap **Apply to upload copy**. The original stays unchanged on your phone.
 3. Tap **Review before sending**. A moderator can publish your full text and photo. Wait for the photo preview, check for identifying details, tick the confirmation and tap **Send report**.
 
@@ -45,8 +55,8 @@ The server returns a report number when it accepts your submission. Only a moder
 ## Track a report
 
 - Tap **My reports** on the receipt or tap a numbered alert. Both open the matching status.
-- In **You → My reports**, enter a number like `#42`, city or category. Filter the latest 50 submissions by **Pending**, **Public** or **Hidden**. Older alerts can outlast a report.
-- To find a public report, tap a city, category or office in **Explore**, or search **Feed** with words like `Delhi hospital`. Use **Filters** for status, saved items or photos. Searches run on your device. Tap **Load older reports** to search another page.
+- In **You → My reports**, enter a number like `#42`, area or category. Filter the latest 50 submissions by **Pending**, **Public** or **Hidden**. Older alerts can outlast a report.
+- To find a public report, tap an area, category or office in **Explore**, or search **Feed** with words like `Delhi hospital`. Use **Filters** for status, saved items or photos. Searches run on your device. Tap **Load older reports** to search another page.
 
 To remove a report, tap **Withdraw** and confirm. This removes the report and discussion and schedules the photo for deletion. People may still have copies they saved earlier.
 
@@ -65,11 +75,11 @@ A second review can still result in publication of the original text and photo. 
 
 | Tab | What you can do |
 | --- | --- |
-| **Feed** | Search public reports, filter by city or category and save reports. |
-| **Explore** | Check public report counts by city, category and office. |
+| **Feed** | Search public reports, filter by area or category and save reports. |
+| **Explore** | Check public report counts by area, category and office. |
 | **Report** | Write a report, prepare a photo and review both before sending. |
 | **Alerts** | Filter unread updates, track reports and read related alerts. |
-| **You** | Track reports, find saved items, follow cities and change privacy or display settings. |
+| **You** | Track reports, find saved items, follow areas and change privacy or display settings. |
 
 ## Privacy
 

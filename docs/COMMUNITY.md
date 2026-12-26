@@ -1,6 +1,10 @@
 # Public community reporting requirements
 
-**Decision for 0.4.3 — test with fictional reports only.** The intended audience is the public. A public launch still requires the safeguards below. This assessment uses the project owner's audience choice, repository behavior and published product documentation. It does not include interviews or a field trial.
+**Decision for 0.5.0 — test with fictional reports only.** The intended audience is the public. A public launch still requires the safeguards below. This assessment uses the project owner's audience choice, repository behavior and published product documentation. It does not include interviews or a field trial.
+
+## Geographic coverage
+
+Area selection supports 249 countries and territories. The interface supports English and Hindi. Before accepting real reports in a region, establish local-language review and appeals, check publication and retention rules with qualified local advisers, and verify support contacts. Offer a safe way to request removal of information that could identify someone. A country appearing in the picker does not establish that these services exist there.
 
 ## Product comparison
 

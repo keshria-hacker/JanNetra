@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0 · Android and server test build
+
+- Choose from 249 countries and territories or omit the area. Search by local name, English name or country code. Skipping setup no longer selects Delhi. Existing saved areas stay unchanged.
+- Check the currency when reporting an amount. The server supports 162 currency codes. Older clients omit amounts they cannot label correctly.
+- Added procurement, public works, courts, elections and licensing. Reports can also cover older incidents and uncertain dates.
+- India-specific guidance depends on the selected area. The app does not request GPS permission.
+- Deploy the server update to enable the new choices. Existing reports require no schema change.
+
 ## 0.4.4 · Android test build
 
 - Alerts now show timestamps when available, an unread count and related updates by report number. Opening a numbered alert marks it read. Read markers are local fingerprints, capped to the loaded inbox when updated. The first upgrade starts with an unread inbox.
