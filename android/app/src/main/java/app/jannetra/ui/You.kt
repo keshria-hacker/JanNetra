@@ -27,6 +27,7 @@ fun YouScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit, say: (Stri
     var confirm by remember { mutableStateOf<String?>(null) }
     val mine = all.filter { it.mine }
     val saved = all.filter { it.id.toString() in p.saved }
+    val noDialer = stringResource(R.string.dial_missing)
     val copiedMsg = stringResource(R.string.copied)
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
@@ -85,23 +86,42 @@ fun YouScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit, say: (Stri
         Text(stringResource(R.string.help_text), color = muted, style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.height(8.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Button(onClick = { ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:112"))) }) { Text(stringResource(R.string.call_112)) }
+            Button(onClick = {
+                try {
+                    ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:112")))
+                } catch (_: android.content.ActivityNotFoundException) {
+                    say(noDialer)
+                }
+            }) { Text(stringResource(R.string.call_112)) }
             OutlinedButton(onClick = { openUrl(ctx, "https://rtionline.gov.in") }) { Text(stringResource(R.string.rti_online)) }
             OutlinedButton(onClick = { openUrl(ctx, "https://cvc.gov.in") }) { Text(stringResource(R.string.cvc)) }
         }
         Text(stringResource(R.string.hide_hint), color = muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 12.dp))
 
         SectionLabel(stringResource(R.string.sec_data))
-        OutlinedButton(onClick = {
-            copyText(ctx, "${p.alias}\n\n" + mine.joinToString("\n\n---\n\n") { "${it.title}\n${it.body}" })
-            say(copiedMsg)
-        }) { Text(stringResource(R.string.copy_reports)) }
+        OutlinedButton(enabled = mine.isNotEmpty(), onClick = { confirm = "copy" }) {
+            Text(stringResource(R.string.copy_reports))
+        }
         TextButton(enabled = !vm.sending.value, onClick = { confirm = "reports" }) { Text(stringResource(R.string.delete_reports), color = MaterialTheme.colorScheme.error) }
         TextButton(enabled = !vm.sending.value, onClick = { confirm = "account" }) { Text(stringResource(R.string.delete_account), color = MaterialTheme.colorScheme.error) }
         Spacer(Modifier.height(24.dp))
     }
 
-    confirm?.let { kind ->
+    if (confirm == "copy") {
+        AlertDialog(
+            onDismissRequest = { confirm = null },
+            title = { Text(stringResource(R.string.copy_reports)) },
+            text = { Text(stringResource(R.string.copy_notice)) },
+            confirmButton = {
+                TextButton(enabled = mine.isNotEmpty(), onClick = {
+                    confirm = null
+                    copyText(ctx, mine.joinToString("\n\n---\n\n") { "#${it.id}\n${it.body}" })
+                    say(copiedMsg)
+                }) { Text(stringResource(R.string.copy_reports)) }
+            },
+            dismissButton = { TextButton(onClick = { confirm = null }) { Text(stringResource(R.string.cancel)) } },
+        )
+    } else confirm?.let { kind ->
         AlertDialog(
             onDismissRequest = { confirm = null },
             title = { Text(stringResource(if (kind == "account") R.string.delete_account else R.string.delete_reports)) },
@@ -128,14 +148,31 @@ private fun SwitchRow(title: String, sub: String?, checked: Boolean, onChange: (
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun History(vm: AppViewModel) {
+internal fun TrackingSheet(vm: AppViewModel, number: Long, close: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().imePadding().padding(horizontal = Space.l)) {
+            History(vm, "#$number")
+            OutlinedButton(onClick = close, modifier = Modifier.fillMaxWidth().padding(vertical = Space.m)) {
+                Text(stringResource(R.string.done))
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun History(vm: AppViewModel, initialQuery: String = "") {
     val revision by vm.historyRevision.collectAsStateWithLifecycle()
     val busy by vm.withdrawing.collectAsStateWithLifecycle()
+    var appeal by remember { mutableStateOf<Submission?>(null) }
     var pending by remember { mutableStateOf<Long?>(null) }
     var rows by remember { mutableStateOf<List<Submission>?>(null) }
     var loading by remember { mutableStateOf(true) }
-    var limit by remember { mutableIntStateOf(3) }
+    var query by remember(initialQuery) { mutableStateOf(initialQuery) }
+    var selected by remember { mutableStateOf<Visibility?>(null) }
+    var limit by remember(query, selected) { mutableIntStateOf(3) }
     LaunchedEffect(revision) {
         loading = true
         rows = vm.history()
@@ -156,21 +193,80 @@ private fun History(vm: AppViewModel) {
         else -> R.string.history_note
     }
     Text(stringResource(hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    items.orEmpty().take(limit).forEach { row ->
+    val matches = items.orEmpty().findReports(query, selected)
+    if (!items.isNullOrEmpty()) {
+        OutlinedTextField(
+            value = query, onValueChange = { query = it.take(80) },
+            label = { Text(stringResource(R.string.history_search)) },
+            singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = Space.s),
+            trailingIcon = if (query.isEmpty()) null else {
+                { TextButton(onClick = { query = "" }) { Text(stringResource(R.string.clear)) } }
+            },
+        )
+        val counts = items.groupingBy { it.visibility }.eachCount()
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+            Visibility.entries.forEach { group ->
+                val label = when (group) {
+                    Visibility.Public -> R.string.group_public
+                    Visibility.Pending -> R.string.group_pending
+                    Visibility.Hidden -> R.string.group_hidden
+                }
+                FilterChip(selected == group, onClick = { selected = if (selected == group) null else group },
+                    label = { Text(stringResource(label, counts[group] ?: 0)) })
+            }
+        }
+        if (matches.isEmpty()) {
+            Text(stringResource(R.string.history_no_match), style = MaterialTheme.typography.bodyMedium)
+            TextButton(onClick = { query = ""; selected = null }) { Text(stringResource(R.string.reset_search)) }
+        }
+    }
+    matches.take(limit).forEach { row ->
         Row(Modifier.fillMaxWidth().padding(vertical = Space.s), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("#${row.id}  ·  ${row.city} / ${row.category}", style = MaterialTheme.typography.titleMedium)
-                Text(when {
-                    row.hidden == 0 -> stringResource(R.string.published, Status.entries[row.status.coerceIn(0, 3)].label())
-                    row.reviewed == 0 -> stringResource(R.string.private_review)
-                    else -> stringResource(R.string.private_hidden)
+                Text(when (row.visibility) {
+                    Visibility.Public -> stringResource(R.string.published, Status.entries[row.status.coerceIn(0, 3)].label())
+                    Visibility.Pending -> stringResource(if (row.appeal == 1) R.string.appeal_pending else R.string.private_review)
+                    Visibility.Hidden -> stringResource(R.string.private_hidden)
                 }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             TextButton(onClick = { pending = row.id }, enabled = !busy && !loading) { Text(stringResource(R.string.withdraw)) }
         }
+        if (row.hidden == 1 && row.reviewed == 1) {
+            val reason = when (row.reason) {
+                "privacy" -> R.string.reason_privacy
+                "details" -> R.string.reason_details
+                "duplicate" -> R.string.reason_duplicate
+                "scope" -> R.string.reason_scope
+                "safety" -> R.string.reason_safety
+                else -> null
+            }
+            reason?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium) }
+            if (row.canAppeal) {
+                OutlinedButton(onClick = { appeal = row }, enabled = !busy && !loading,
+                    modifier = Modifier.padding(vertical = Space.s)) { Text(stringResource(R.string.request_review)) }
+            } else if (row.appeal == 2) {
+                Text(stringResource(R.string.review_complete), style = MaterialTheme.typography.labelLarge)
+            }
+            Spacer(Modifier.height(Space.s))
+        }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
-    if (items.orEmpty().size > limit) TextButton(onClick = { limit += 5 }) { Text(stringResource(R.string.show_more)) }
+    appeal?.let { row ->
+        AlertDialog(onDismissRequest = { appeal = null },
+            title = { Text(stringResource(R.string.appeal_title, row.id)) },
+            text = { Text(stringResource(R.string.appeal_note)) },
+            confirmButton = {
+                TextButton(enabled = !busy && !loading, onClick = { appeal = null; vm.requestReview(row) }) {
+                    Text(stringResource(R.string.request_review))
+                }
+            },
+            dismissButton = { TextButton(onClick = { appeal = null }) { Text(stringResource(R.string.cancel)) } })
+    }
+    Row {
+        if (matches.size > limit) TextButton(onClick = { limit += 5 }) { Text(stringResource(R.string.show_more)) }
+        if (limit > 3) TextButton(onClick = { limit = 3 }) { Text(stringResource(R.string.show_less)) }
+    }
     pending?.let { id ->
         AlertDialog(onDismissRequest = { pending = null },
             title = { Text(stringResource(R.string.withdraw_title, id)) },

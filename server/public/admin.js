@@ -3,6 +3,10 @@
 try { sessionStorage.removeItem('jnKey'); } catch { /* Storage can be disabled. */ }
 const $ = id => document.getElementById(id);
 const statuses = ['In review', 'Verified', 'Sent to authority', 'Action taken'];
+const reasons = [
+  ['privacy', 'Identifying details'], ['details', 'Insufficient detail'],
+  ['duplicate', 'Similar report'], ['scope', 'Outside scope'], ['safety', 'Safety risk'],
+];
 let key = '', cursor = '', timer, session = new AbortController();
 const photos = new Set();
 
@@ -21,6 +25,9 @@ function lock(message = 'Panel locked.') {
   clearQueue();
   key = $('key').value = $('number').value = '';
   $('health').textContent = $('counts').textContent = '';
+  $('deployment').open = false;
+  $('deployment').hidden = true;
+  $('checks').replaceChildren();
   $('number').dataset.last = '';
   $('show').dataset.last = $('show').value = 'todo';
   $('tools').hidden = $('lock').hidden = true;
@@ -89,6 +96,10 @@ function card(report) {
     element('p', [report.office, report.amount && '₹' + report.amount, report.confirmations + ' confirmations',
       report.flags + ' flags'].filter(Boolean).join(' · ')),
   );
+  if (report.appeal === 1) {
+    box.prepend(element('p', 'Second review requested · Still private', 'appeal'));
+    box.append(element('p', 'Recheck the submission independently. Publishing or keeping it hidden completes this review.'));
+  }
   let inspected = !report.photoUrl;
   if (report.photoUrl) {
     const photo = action('View evidence photo', async () => {
@@ -120,16 +131,35 @@ function card(report) {
   note.spellcheck = false;
   const response = element('label', 'Official response · public when published');
   response.append(note);
+  const privateLabel = element('label', 'Reason for keeping private');
+  const reason = element('select', '');
+  reason.add(new Option('Choose a reason', ''));
+  for (const [code, text] of reasons) reason.add(new Option(text, code));
+  reason.value = report.reason || '';
+  reason.onchange = () => { reason.setCustomValidity(''); changed(); };
+  privateLabel.append(reason, element('span', 'Only the author and moderators can see this reason. Select Hide or Keep hidden to send it.'));
   const remaining = element('small', '');
   function changed() {
     remaining.textContent = note.value.length + ' / 500';
-    box.toggleAttribute('data-edited', status.selectedIndex !== report.status || note.value !== (report.officialResponse || ''));
+    box.toggleAttribute('data-edited', reason.value !== (report.reason || '') || status.selectedIndex !== report.status || note.value !== (report.officialResponse || ''));
   }
   status.onchange = note.oninput = changed;
   changed();
   response.append(remaining);
   const controls = element('div', '', 'row');
   const save = async (change, warning, ban = false) => {
+    if (change.hidden === 1) {
+      if (!reason.value) {
+        reason.setCustomValidity('Choose a reason before keeping a report private.');
+        reason.reportValidity();
+        return;
+      }
+      change.reason = reason.value;
+    } else if (!ban && change.hidden === undefined && reason.value !== (report.reason || '')) {
+      reason.setCustomValidity('To send a reason, choose Hide or Keep hidden. Otherwise restore the original selection.');
+      reason.reportValidity();
+      return;
+    }
     if (change.hidden === 0 && !inspected) {
       const button = box.querySelector('.evidence');
       if (!button) return;
@@ -162,14 +192,14 @@ function card(report) {
     action(report.hidden ? 'Keep hidden' : 'Hide', () => save({ hidden: 1 }, 'Hide this report and resolve its flags?')),
     action('Ban author', () => save({}, 'Ban this account and hide all its reports? This cannot be undone here.', true), 'danger')
   );
-  box.append(label, response, controls);
+  box.append(label, response, privateLabel, controls);
   return box;
 }
 
 async function updateCounts() {
   const counts = await request('/admin/counts');
   if (!counts || !key) return;
-  $('counts').replaceChildren(...[['todo','Needs review'], ['flagged','Flagged'], ['published','Published']].map(([field, label]) => {
+  $('counts').replaceChildren(...[['todo','Needs review'], ['appeals','Second reviews'], ['flagged','Flagged'], ['published','Published']].map(([field, label]) => {
     const item = element('div', label);
     item.prepend(element('strong', String(counts[field])));
     return item;
@@ -178,10 +208,27 @@ async function updateCounts() {
 
 async function checkHealth() {
   if (!key || $('tools').hidden || document.hidden) return;
+  const current = session;
   const health = await request('/admin/health');
+  if (current !== session || !key) return;
   if (!health) {
+    $('deployment').hidden = true;
     $('health').textContent = 'Health check unavailable';
     return;
+  }
+  const setup = health.deployment;
+  $('deployment').hidden = !setup;
+  if (setup) {
+    const checks = [
+      setup.testHost ? 'Test deployment. Use fictional reports only.' : 'Confirm the intended audience and retention policy before accepting reports.',
+      setup.reviewFirst ? 'Reports start private and need approval.' : 'New reports publish immediately. Enable review first.',
+      setup.hostedDatabase ? 'PostgreSQL configured. Verify a backup restore.' : 'SQLite is local. A temporary host can lose accounts and reports.',
+      setup.hostedPhotos ? 'Private photo storage configured. Test photo recovery.' : 'Local uploads can disappear on redeploy.',
+      setup.cloudRequired ? 'Startup requires both cloud stores.' : 'Cloud storage is optional at startup.',
+      setup.updateTag ? 'Configured Android update notice · ' + setup.updateTag : 'No Android update notice configured.',
+      'This panel uses a shared key. Restrict moderator access and set up individual sign-in with MFA before public intake.',
+    ];
+    $('checks').replaceChildren(...checks.map(text => element('li', text)));
   }
   const status = ok => ok ? 'connected' : 'unavailable';
   $('health').textContent = [

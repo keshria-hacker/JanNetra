@@ -83,6 +83,7 @@ fun MainShell(p: UserPrefs, vm: AppViewModel) {
     val ctx = LocalContext.current
     LaunchedEffect(Unit) { vm.events.collect { say(ctx.getString(it)) } }
 
+    var tracking by remember { mutableStateOf<Long?>(null) }
     val receipt by vm.receipt.collectAsStateWithLifecycle()
     receipt?.let { number ->
         val done = {
@@ -94,12 +95,14 @@ fun MainShell(p: UserPrefs, vm: AppViewModel) {
             title = { Text(stringResource(R.string.receipt_title, number)) },
             text = { Text(stringResource(R.string.receipt_detail)) },
             confirmButton = {
-                Button(onClick = { vm.receipt.value = null; openId = null; tab = Dest.You }) {
+                Button(onClick = { done(); openId = null; tracking = number }) {
                     Text(stringResource(R.string.my_reports))
                 }
             },
             dismissButton = { TextButton(onClick = done) { Text(stringResource(R.string.got_it)) } },
         )
+    } ?: tracking?.let { id ->
+        TrackingSheet(vm, id) { tracking = null }
     } ?: UpdateDialog(vm, say)
 
     BackHandler(enabled = tab != Dest.Feed) { tab = Dest.Feed }
@@ -150,12 +153,12 @@ fun MainShell(p: UserPrefs, vm: AppViewModel) {
         Box(Modifier.padding(pad).fillMaxSize()) {
             tabs.SaveableStateProvider(tab) { when (tab) {
                 Dest.Feed -> FeedScreen(vm, onOpen = { openId = it })
-                Dest.Explore -> ExploreScreen(vm) { city ->
-                    vm.filter.value = FeedFilter(city = city)
+                Dest.Explore -> ExploreScreen(vm) { filter ->
+                    vm.filter.value = filter
                     tab = Dest.Feed
                 }
                 Dest.Report -> NewReportScreen(vm, p, onOpen = { openId = it })
-                Dest.Alerts -> AlertsScreen(vm)
+                Dest.Alerts -> AlertsScreen(vm) { tracking = it }
                 Dest.You -> YouScreen(vm, p, onOpen = { openId = it }, say = say)
             } }
         }

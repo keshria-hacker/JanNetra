@@ -19,6 +19,7 @@ import retrofit2.http.*
 @Serializable data class AlertDto(val text: String)
 @Serializable data class AuthDto(val userId: String, val alias: String, val accessToken: String, val refreshToken: String)
 @Serializable data class AliasDto(val alias: String)
+@Serializable data class ReviewRequest(val revision: Long)
 @Serializable data class RefreshReq(val refreshToken: String)
 @Serializable data class CommentReq(val text: String)
 @Serializable data class MediaDto(val mediaId: String, val sha256: String)
@@ -46,6 +47,7 @@ interface Api {
     @POST("v1/me/alias") suspend fun newAlias(): AliasDto
     @GET("v1/stats") suspend fun stats(): PublicStats
     @GET("v1/me/reports") suspend fun history(): List<Submission>
+    @POST("v1/me/reports/{id}/appeal") suspend fun appeal(@Path("id") id: Long, @Body request: ReviewRequest)
     @DELETE("v1/me/reports/{id}") suspend fun withdraw(@Path("id") id: Long)
     @DELETE("v1/me/reports") suspend fun deleteMyReports()
     @DELETE("v1/me") suspend fun deleteMe()

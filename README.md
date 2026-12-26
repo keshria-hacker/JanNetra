@@ -5,13 +5,13 @@ Report corruption in your community and track the review on Android. JanNetra as
 > [!WARNING]
 > **Use fictional reports and sample photos only.** JanNetra is under development. Published reports and photos are public. Test data can disappear, and anonymity is not guaranteed.
 
-[![Download Android APK](docs/download-android.svg)](https://github.com/keshria-hacker/JanNetra/actions/runs/51835385755/artifacts/17867747729)
+[![Download Android APK](docs/download-android.svg)](https://github.com/keshria-hacker/JanNetra/actions/runs/51921112736/artifacts/17901207767)
 
-**Android 8.0+** · Test build 0.4.1 · 14.1 MB APK · GitHub sign-in required
+**Android 8.0+** · Test build 0.4.3 · 14.2 MB APK · GitHub sign-in required
 
 ## Install on your phone
 
-1. Sign in to GitHub in your browser and tap [Download Android APK](https://github.com/keshria-hacker/JanNetra/actions/runs/51835385755/artifacts/17867747729). The APK downloads directly.
+1. Sign in to GitHub in your browser and tap [Download Android APK](https://github.com/keshria-hacker/JanNetra/actions/runs/51921112736/artifacts/17901207767). The APK downloads directly.
 2. Open `JanNetra-Android-Test.apk` in **Downloads** and tap **Install**. If Android asks, allow installs from that browser or file manager. You can switch the permission off afterward.
 3. Open **JanNetra**. Choose a city or tap **Skip for now**, then tap **Start**.
 
@@ -22,13 +22,13 @@ GitHub sign-in is only for the download. JanNetra connects to the Render test se
 <details>
 <summary>Verify the download or find a newer build</summary>
 
-This is a debug-signed test APK. Its [GitHub build](https://github.com/keshria-hacker/JanNetra/actions/runs/51835385755) recorded this SHA-256 checksum for the file linked above.
+This is a debug-signed test APK. Its [GitHub build](https://github.com/keshria-hacker/JanNetra/actions/runs/51921112736) recorded this SHA-256 checksum for the file linked above.
 
 ```text
-08dfb37151537ec574fa24f3b37a55f5eb5ef8b478dbba883e6746147e9eca5d
+41774dc554aab2f3758615aa18347164c51b13d82407681aa6ca10b8de6ce841
 ```
 
-GitHub schedules this test download to expire on March 25, 2027. If the link stops working, open [builds from main](https://github.com/keshria-hacker/JanNetra/actions/workflows/build.yml?query=branch%3Amain), select a successful build and tap **JanNetra-Android-Test.apk** under **Artifacts**. Each build has its own checksum and may use a different signing key.
+GitHub schedules this test download to expire on March 26, 2027. If the link stops working, open [builds from main](https://github.com/keshria-hacker/JanNetra/actions/workflows/build.yml?query=branch%3Amain), select a successful build and tap **JanNetra-Android-Test.apk** under **Artifacts**. Each build has its own checksum and may use a different signing key.
 
 </details>
 
@@ -38,9 +38,21 @@ GitHub schedules this test download to expire on March 25, 2027. If the link sto
 2. To include a sample photo, tap **Add a photo**. Choose **Cover private details**, drag over faces or number plates and tap **Apply to upload copy**. The original stays unchanged on your phone.
 3. Tap **Review before sending**. A moderator can publish your full text and photo. Check both, then tap **Send report**.
 
-The server returns a report number when it accepts your submission. Look for that number in **You → My reports** or **Alerts**. Only a moderator can publish the report. If the connection drops before you see a number, check **My reports** before sending again.
+The server returns a report number when it accepts your submission. Only a moderator can publish the report. If the connection drops before you see a number, check **My reports** before sending again.
+
+## Track a report
+
+- Tap **My reports** on the receipt or tap a numbered alert. Both open the matching status.
+- In **You → My reports**, enter a number like `#42`, city or category. Filter the latest 50 submissions by **Pending**, **Public** or **Hidden**. Older alerts can outlast a report.
+- To find a public report, tap a city, category or office in **Explore**, or search **Feed** with words like `Delhi hospital`. Use **Filters** for status, saved items or photos. Searches run on your device. Tap **Load older reports** to search another page.
 
 To remove a report, tap **Withdraw** and confirm. This removes the report and discussion and schedules the photo for deletion. People may still have copies they saved earlier.
+
+### Why was my report hidden?
+
+With both the Android app and server on 0.4.3, open **You → My reports → Hidden** to see the reviewer’s reason. If you disagree, tap **Request another review** and confirm. Your report stays private while it returns to the queue. You can do this once per report. Check **Pending** for progress.
+
+A second review can still result in publication of the original text and photo. If you included identifying details, consider withdrawing the report instead. JanNetra does not automatically file a complaint with an authority.
 
 ## Find your way around
 
@@ -55,6 +67,8 @@ To remove a report, tap **Withdraw** and confirm. This removes the report and di
 ## Privacy
 
 - JanNetra suggests a new public name for each report and leaves comments off by default. The service can still link activity to your account.
+- Tap **Mask detected details** while writing a report or comment to cover possible phone numbers, IDs or email addresses. Check the result before posting. The tool can miss details or hide unrelated numbers.
+- **Copy my loaded reports** includes your report numbers and text from the loaded feed. Other apps may read your clipboard.
 - Leave out names, addresses, phone numbers and identifying details. The app removes photo metadata, but people can still recognize what’s in the picture.
 - Tap **Hide** to cover the app with a notes screen. Tap the **Notes** title three times to return. You can also block screenshots under **You → Screen privacy**.
 
@@ -73,7 +87,7 @@ To remove a report, tap **Withdraw** and confirm. This removes the report and di
 
 Open the [moderation panel](https://jannetra-test.onrender.com/admin) on a trusted device. Authorized maintainers can find `ADMIN_KEY` in the Render service’s **Environment** settings. Keep this key and `JWT_SECRET` private.
 
-Find the report by number in the selected view. Check the text and open any photo before choosing **Publish**. **Save details** updates the review without changing visibility. Lock the panel when finished. It also locks after ten minutes of inactivity.
+Find the report by number in the selected view. Check the text and open any photo before choosing **Publish**. **Save details** updates the review without changing visibility. To keep a report private, choose a reason and tap **Keep hidden** or **Hide**. Use **Second reviews** to see requests from reporters. The public response field is visible to everyone after publication. Lock the panel when finished. It also locks after ten minutes of inactivity.
 
 </details>
 
@@ -102,7 +116,7 @@ Render hosts the Node.js API and moderation panel. Check the active branch in th
 
 Back up SQLite data and uploads before changing Render settings or redeploying. PostgreSQL and private photo storage require separate configuration. Follow the [cloud setup and recovery guide](docs/CLOUD.md) and test that both data and photos survive a restart and can be restored.
 
-Before accepting real reports, add individual moderator accounts with multi-factor authentication, record review decisions and arrange independent privacy and security reviews. Test on physical devices and slow connections. Publish clear policies for retention, corrections, takedowns and abuse reports.
+Open **Deployment checks** in the updated panel and review the [public launch requirements and product comparison](docs/COMMUNITY.md). Before accepting real reports, add individual moderator accounts with multi-factor authentication, record review decisions and arrange independent privacy and security reviews. Test on physical devices and slow connections. Publish clear policies for retention, corrections, takedowns and abuse reports.
 
 </details>
 

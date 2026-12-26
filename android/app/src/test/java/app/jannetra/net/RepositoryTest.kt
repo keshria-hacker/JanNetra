@@ -228,4 +228,43 @@ class RepositoryTest {
             runBlocking { request<Unit> { throw CancellationException() } }
         }
     }
+
+    @Test fun olderPageCanRetryWithoutLosingFeedOrDuplicatingRows() = runBlocking {
+        val attempts = AtomicInteger()
+        val repo = backend {
+            when {
+                it.path() == "/v1/alerts" -> 200 to "[]"
+                it.url.queryParameter("before") == null -> 200 to Net.json.encodeToString(FeedDto(listOf(report), 42))
+                attempts.incrementAndGet() == 1 -> 503 to "{}"
+                else -> 200 to Net.json.encodeToString(FeedDto(listOf(report, report.copy(id = 41)), 42))
+            }
+        }
+        repo.refresh()
+        assertEquals(RequestIssue.Service, repo.loadMore())
+        assertTrue(repo.hasMore.value)
+        assertNull(repo.sync.value.feedIssue)
+        assertEquals(42L, repo.reports.value.single().id)
+        assertNull(repo.loadMore())
+        assertEquals(listOf(42L, 41L), repo.reports.value.map { it.id })
+        assertFalse(repo.hasMore.value)
+        assertEquals(2, attempts.get())
+    }
+
+    @Test fun secondReviewOnlySendsRevisionForEligiblePrivateReport() = runBlocking {
+        val repo = backend { 204 to "" }
+        val legacy = Net.json.decodeFromString<app.jannetra.data.Submission>(
+            """{"id":12,"city":"Delhi","category":"Other","status":0,"hidden":1,"reviewed":1}""")
+        assertFalse(repo.appeal(legacy))
+        val row = legacy.copy(revision = 4, appeal = 0, reason = "privacy")
+        assertFalse(repo.appeal(row.copy(hidden = 0)))
+        assertFalse(repo.appeal(row.copy(reviewed = 0)))
+        assertFalse(repo.appeal(row.copy(appeal = 1)))
+        assertFalse(repo.appeal(row.copy(appeal = 2)))
+        assertTrue(repo.appeal(row))
+        val sent = requests.single()
+        assertEquals("/v1/me/reports/12/appeal", sent.path())
+        val body = Buffer()
+        sent.body!!.writeTo(body)
+        assertEquals("""{"revision":4}""", body.readUtf8())
+    }
 }

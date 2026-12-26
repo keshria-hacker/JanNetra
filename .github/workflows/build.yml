@@ -13,7 +13,19 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 22 }
       - run: npm ci
-      - run: npm test
+      - name: Test SQLite and PostgreSQL migration and recovery
+        env:
+          TEST_PG_PORT: 55439
+        run: |
+          set -euo pipefail
+          pg=$(dirname "$(find /usr/lib/postgresql -name initdb | sort -V | tail -1)")
+          data=$(mktemp -d "$RUNNER_TEMP/jannetra-pg.XXXXXXXX")
+          export PGPASSWORD=$(openssl rand -hex 24)
+          echo "::add-mask::$PGPASSWORD"
+          "$pg/initdb" -D "$data" -U tester --auth=scram-sha-256 --pwfile=<(printf '%s\n' "$PGPASSWORD")
+          "$pg/pg_ctl" -D "$data" -o "-h 127.0.0.1 -k $data -p $TEST_PG_PORT" -w start
+          trap '"$pg/pg_ctl" -D "$data" -m fast -w stop' EXIT
+          npm test
 
   android:
     runs-on: ubuntu-latest
@@ -23,6 +35,20 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with: { distribution: temurin, java-version: 17 }
+      - name: Check English and Hindi labels
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          from xml.etree import ElementTree
+          def labels(folder):
+              xml = ElementTree.parse(Path('app/src/main/res') / folder / 'strings.xml')
+              return {s.attrib['name']: sorted(re.findall(r'%\d+\$[sd]', s.text)) for s in xml.findall('string')}
+          english, hindi = labels('values'), labels('values-hi')
+          for key in english.keys() | hindi.keys():
+              if english.get(key) != hindi.get(key):
+                  raise SystemExit(f'Missing translation or inconsistent arguments for {key}')
+          PY
       - run: bash gradlew :app:testDebugUnitTest :app:assembleDebug --stacktrace
       - name: Verify the Android test APK
         run: |
@@ -36,3 +62,13 @@ jobs:
           path: android/JanNetra-Android-Test.apk
           if-no-files-found: error
           archive: false
+
+  web-form:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: '3.12' }
+      - run: python -m pip install -r requirements.txt
+      - run: python -m pytest -q test_app.py

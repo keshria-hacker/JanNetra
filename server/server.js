@@ -24,20 +24,19 @@ const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 export async function build(env = process.env) {
   if (env.NODE_ENV === 'production') {
     for (const k of ['JWT_SECRET', 'ADMIN_KEY']) {
-      if (!env[k] || env[k].length < 24 || env[k].startsWith('change-me'))
+      if (!env[k] || env[k].trim().length < 24 || env[k].trim().startsWith('change-me'))
         throw new Error(`Set ${k} to a random string of at least 24 characters`);
     }
   }
   if (env.ADMIN_KEY && env.ADMIN_KEY === env.JWT_SECRET) throw new Error('Use separate admin and token secrets');
-  if (env.NODE_ENV === 'production' && env.ADMIN_KEY.trim().length < 24)
-    throw new Error('Invalid admin key');
   const versionCode = Number(env.APK_VERSION_CODE || 0);
   const tag = env.APK_RELEASE_TAG || '';
   if ((versionCode || tag || env.APK_VERSION_CODE) &&
       (!Number.isSafeInteger(versionCode) || versionCode < 1 || !/^v[0-9]+[.][0-9]+[.][0-9]+$/.test(tag)))
     throw new Error('Set APK_VERSION_CODE and APK_RELEASE_TAG together, e.g. 3 and v0.4.0');
   const testHost = env.RENDER_TEST === '1';
-  const hold = testHost || env.REVIEW_FIRST !== '0';
+  const strictReview = testHost || env.NODE_ENV === 'production';
+  const hold = strictReview || env.REVIEW_FIRST !== '0';
   const flagThreshold = Number(env.FLAG_THRESHOLD ?? 5);
   const flagMinAgeMs = Number(env.FLAG_MIN_AGE_HOURS ?? 24) * 3600e3;
   if (env.REQUIRE_CLOUD === '1' && (!env.DATABASE_URL || !env.SUPABASE_URL))
@@ -179,7 +178,25 @@ export async function build(env = process.env) {
   });
   // Never return a private narrative, photo URL, alias or account identifier here.
   app.get('/v1/me/reports', A, async req =>
-    db.all('SELECT id,city,category,status,hidden,reviewed FROM reports WHERE user_id=? ORDER BY id DESC LIMIT 50', req.me.id));
+    db.all('SELECT id,city,category,status,hidden,reviewed,revision,appeal,review_reason AS reason FROM reports WHERE user_id=? ORDER BY id DESC LIMIT 50', req.me.id));
+  // Only an owner can requeue a hidden decision, once. The compare-and-set also
+  // protects against a concurrent publication or two phones retrying together.
+  app.post('/v1/me/reports/:id/appeal', A, async (req, reply) => {
+    const id = Number(req.params.id);
+    const revision = req.body?.revision;
+    if (!Number.isSafeInteger(id) || id < 1 || !Number.isSafeInteger(revision) || revision < 0 ||
+        Object.keys(req.body).length !== 1) return reply.code(400).send({ error: 'bad_review_request' });
+    const accepted = await db.transaction(async () => {
+      const result = await db.run(`UPDATE reports SET appeal=1,revision=revision+1
+        WHERE id=? AND user_id=? AND hidden=1 AND reviewed=1 AND appeal=0 AND revision=?`,
+        id, req.me.id, revision);
+      if (!result.changes) return false;
+      await alert(req.me.id, 'Report #' + id + ' is awaiting a second review.');
+      return true;
+    });
+    if (!accepted) return reply.code(409).send({ error: 'review_unavailable' });
+    return reply.code(204).send();
+  });
   app.delete('/v1/me/reports/:id', A, async (req, reply) => {
     const id = Number(req.params.id);
     if (!Number.isSafeInteger(id) || id < 1) return reply.code(400).send({ error: 'bad_id' });
@@ -434,11 +451,12 @@ export async function build(env = process.env) {
   }
   const team = { preHandler: admin, config: { rateLimit: { max: 90, timeWindow: '1 minute' } } };
   const filters = new Map([
-    ['todo', '(reviewed=0 OR flags>0)'], ['flagged', 'flags>0'],
+    ['todo', '(reviewed=0 OR flags>0 OR appeal=1)'], ['appeals', 'appeal=1'], ['flagged', 'flags>0'],
     ['hidden', 'hidden=1'], ['visible', 'hidden=0'], ['all', '1=1'],
   ]);
   app.get('/admin/counts', team, async () => db.get(`SELECT
-    COUNT(CASE WHEN reviewed=0 OR flags>0 THEN 1 END) todo,
+    COUNT(CASE WHEN reviewed=0 OR flags>0 OR appeal=1 THEN 1 END) todo,
+    COUNT(CASE WHEN appeal=1 THEN 1 END) appeals,
     COUNT(CASE WHEN flags>0 THEN 1 END) flagged,
     COUNT(CASE WHEN hidden=0 THEN 1 END) published FROM reports`));
   app.get('/admin/queue', team, async (req, reply) => {
@@ -450,13 +468,14 @@ export async function build(env = process.env) {
     if (!filter || !Number.isSafeInteger(cursor) || cursor <= 0)
       return reply.code(400).send({ error: 'bad_filter' });
     return (await db.all(`SELECT id, revision, city, category, body, office, amount, status, confirmations,
-      flags, hidden, reviewed, official_response "officialResponse", media_id "mediaId",
+      flags, hidden, reviewed, appeal, review_reason AS reason, official_response "officialResponse", media_id "mediaId",
       ${db.pg ? "to_char(to_timestamp(created_at / 1000) AT TIME ZONE 'UTC','YYYY-MM-DD')" : "date(created_at / 1000, 'unixepoch')"} AS "day"
       FROM reports WHERE ${filter} AND id < ? ${reportId ? 'AND id=?' : ''} ORDER BY id DESC LIMIT 25`,
     cursor, ...(reportId ? [reportId] : [])))
       .map(({ mediaId, ...r }) => ({ ...r, photoUrl: mediaId ? `/media/${mediaId}.jpg` : null }));
   });
 
+  const reasons = new Set(['privacy','details','duplicate','scope','safety']);
   const moderate = (r, changes) => db.transaction(async () => {
     const { status, hidden, officialResponse } = changes;
     const updated = await db.run('UPDATE reports SET revision=revision+1 WHERE id=? AND revision=?', r.id, r.revision);
@@ -467,18 +486,26 @@ export async function build(env = process.env) {
     }
     if (hidden !== undefined) {
       await db.run('DELETE FROM flags WHERE report_id=?', r.id);
-      await db.run('UPDATE reports SET hidden=?, flags=0, reviewed=1 WHERE id=?', hidden, r.id);
-      if (hidden !== r.hidden) await alert(r.user_id, 'Report #' + r.id + (hidden ? ' is hidden.' : ' is now public.'));
+      const reason = hidden ? (changes.reason ?? null) : null;
+      await db.run(`UPDATE reports SET hidden=?, flags=0, reviewed=1, review_reason=?,
+        appeal=CASE WHEN appeal=1 THEN 2 ELSE appeal END WHERE id=?`, hidden, reason, r.id);
+      if (hidden && (r.appeal === 1 || !r.reviewed || r.review_reason !== reason)) {
+        await alert(r.user_id, 'Report #' + r.id + (r.appeal === 1
+          ? ' remains private after a second review.' : ' was reviewed. Check My reports for details.'));
+      } else if (hidden !== r.hidden) await alert(r.user_id, 'Report #' + r.id + (hidden ? ' is hidden.' : ' is now public.'));
     }
     if (officialResponse !== undefined)
       await db.run('UPDATE reports SET official_response=? WHERE id=?', officialResponse.trim() || null, r.id);
   });
   app.post('/admin/reports/:id', team, async (req, reply) => {
-    const r = await db.get('SELECT id,user_id,city,hidden,status,revision FROM reports WHERE id=?', req.params.id);
+    const r = await db.get('SELECT id,user_id,city,hidden,status,revision,appeal,reviewed,review_reason FROM reports WHERE id=?', req.params.id);
     if (!r) return reply.code(404).send({ error: 'not_found' });
     const { status, hidden, officialResponse, revision } = req.body || {};
-    if (revision !== undefined && r.revision !== revision)
+    if ((strictReview || revision !== undefined || r.appeal === 1 || req.body?.reason !== undefined) && r.revision !== revision)
       return reply.code(409).send({ error: 'stale_review' });
+    if ((req.body?.reason !== undefined && (hidden !== 1 || !reasons.has(req.body.reason))) ||
+        ((strictReview || r.appeal === 1) && hidden === 1 && !req.body.reason))
+      return reply.code(400).send({ error: 'bad_reason' });
     if ((status === undefined && hidden === undefined && officialResponse === undefined) ||
         (status !== undefined && ![0, 1, 2, 3].includes(status)) ||
         (hidden !== undefined && ![0, 1].includes(hidden)) ||
@@ -492,7 +519,7 @@ export async function build(env = process.env) {
   });
   const ban = id => db.transaction(async () => {
     await db.run('UPDATE users SET banned=1 WHERE id=?', id);
-    await db.run('UPDATE reports SET hidden=1,reviewed=1,flags=0,revision=revision+1 WHERE user_id=?', id);
+    await db.run('UPDATE reports SET hidden=1,reviewed=1,flags=0,appeal=CASE WHEN appeal=1 THEN 2 ELSE appeal END,revision=revision+1 WHERE user_id=?', id);
     await db.run('DELETE FROM flags WHERE report_id IN (SELECT id FROM reports WHERE user_id=?)', id);
   });
   app.post('/admin/reports/:id/ban', team, async (req, reply) => {
@@ -510,6 +537,11 @@ export async function build(env = process.env) {
   app.get('/v1/release', async () => ({ versionCode, tag }));
   app.get('/admin/health', team, async () => ({
     ...await health.check(),
+    deployment: {
+      testHost, reviewFirst: hold, cloudRequired: env.REQUIRE_CLOUD === '1',
+      hostedDatabase: Boolean(db.pg), hostedPhotos: Boolean(env.SUPABASE_URL),
+      updateTag: tag || null,
+    },
     databaseType: db.pg ? 'PostgreSQL' : 'SQLite',
     photoStorage: env.SUPABASE_URL ? 'Supabase' : 'Local disk',
   }));

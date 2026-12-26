@@ -80,6 +80,7 @@ test('automatic migration, recovery and SQLite snapshot import', { skip: !proces
   await source.run("INSERT INTO media VALUES(?,'owner',?,?,0)", id, id+'.jpg', hash);
   await source.run(`INSERT INTO reports(id,user_id,alias,city,category,when_text,title,body,created_at,media_id,hidden)
     VALUES(42,'owner','example','Delhi','Other','Today','title','sample',1,?,1)`,id);
+  await source.run("UPDATE reports SET reviewed=1,appeal=1,review_reason='privacy' WHERE id=42");
   await source.run("INSERT INTO alerts(user_id,text,created_at) VALUES('owner','notice',0)");
   await source.close();
   let dest = await openStore(env);
@@ -94,7 +95,7 @@ test('automatic migration, recovery and SQLite snapshot import', { skip: !proces
   dest = await openStore(env);
   t.after(() => dest.close());
   await assert.rejects(importSnapshot(file,srcPhotos,dest,destPhotos), /empty/);
-  assert.equal((await dest.get('SELECT count(*) n FROM schema_migrations')).n,2);
+  assert.equal((await dest.get('SELECT count(*) n FROM schema_migrations')).n,3);
   assert.equal((await dest.get("SELECT nextval('reports_id_seq') AS n")).n,43);
   await assert.rejects(dest.transaction(async () => {
     await dest.run('DELETE FROM reports');
@@ -102,6 +103,7 @@ test('automatic migration, recovery and SQLite snapshot import', { skip: !proces
   }));
   await admin.query('SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname=$1', [name]);
   await new Promise(resolve => setTimeout(resolve, 300));
-  assert.equal((await dest.get('SELECT hidden FROM reports WHERE id=42')).hidden,1);
+  assert.deepEqual(await dest.get('SELECT hidden,appeal,review_reason FROM reports WHERE id=42'),
+    {hidden:1,appeal:1,review_reason:'privacy'});
   assert.deepEqual(await destPhotos.get(id+'.jpg'),bytes);
 });

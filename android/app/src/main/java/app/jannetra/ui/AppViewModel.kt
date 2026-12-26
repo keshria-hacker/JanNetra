@@ -18,13 +18,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-data class FeedFilter(
-    val query: String = "",
-    val top: Boolean = false,
-    val city: String = "All",
-    val type: String? = null,
-)
-
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val store = PrefsStore(app)
 
@@ -41,6 +34,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val withdrawing = MutableStateFlow(false)
     suspend fun history() = repo.history()
     suspend fun stats() = repo.stats()
+
+    fun requestReview(row: Submission) {
+        if (!row.canAppeal || endingSession.value || !withdrawing.compareAndSet(false, true)) return
+        viewModelScope.launch {
+            try {
+                val accepted = repo.appeal(row)
+                historyRevision.update { it + 1 }
+                events.emit(if (accepted) R.string.appeal_sent else R.string.appeal_check)
+            } finally {
+                withdrawing.value = false
+            }
+        }
+    }
 
     fun withdraw(id: Long) {
         if (!withdrawing.compareAndSet(false, true)) return
@@ -73,20 +79,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val events = MutableSharedFlow<Int>(extraBufferCapacity = 4)
 
     val feed: StateFlow<List<Report>> = combine(repo.reports, filter, prefs) { list, f, p ->
-        val follow = p?.follow.orEmpty()
-        val q = f.query.trim()
-        val filtered = list.filter { r ->
-            val cityOk = when (f.city) {
-                "All" -> true
-                "Following" -> r.city in follow
-                else -> r.city == f.city
-            }
-            val typeOk = f.type == null || r.category == f.type
-            val textOk = q.isEmpty() || r.title.contains(q, true) || r.body.contains(q, true) ||
-                r.city.contains(q, true) || r.category.contains(q, true)
-            cityOk && typeOk && textOk
-        }
-        if (f.top) filtered.sortedByDescending { it.confirmations } else filtered
+        f.select(list, p?.follow.orEmpty(), p?.saved.orEmpty())
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     // No report text in DataStore or the activity saved-state bundle.
@@ -161,13 +154,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (endingSession.value || sync.value.refreshing || (sessionExpired.value && !retrySession)) return
         viewModelScope.launch {
             if (retrySession) repo.retrySession() else repo.refresh()
+            if (sync.value.feedIssue == null) pageIssue.value = null
             repo.alias()?.let { a ->
                 if (!endingSession.value && a != prefs.value?.alias) store.edit { this[Keys.alias] = a }
             }
         }
     }
 
-    fun loadMore() { viewModelScope.launch { repo.loadMore() } }
+    val loadingMore = MutableStateFlow(false)
+    val pageIssue = MutableStateFlow<RequestIssue?>(null)
+
+    fun loadMore() {
+        if (!hasMore.value || sync.value.refreshing || !loadingMore.compareAndSet(false, true)) return
+        viewModelScope.launch {
+            try {
+                pageIssue.value = repo.loadMore()
+            } finally {
+                loadingMore.value = false
+            }
+        }
+    }
     fun loadComments(id: Long) { viewModelScope.launch { repo.loadComments(id) } }
 
     private fun edit(block: MutablePreferences.() -> Unit) {

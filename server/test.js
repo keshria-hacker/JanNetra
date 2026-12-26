@@ -180,7 +180,7 @@ assert.equal((await held.inject({ url:'/v1/stats', headers:asUser(bob) })).json(
 const queue = async (show='todo') => (await held.inject({ url:'/admin/queue?show='+show, headers:team })).json();
 const history = async who => (await held.inject({url:'/v1/me/reports',headers:asUser(who)})).json();
 assert.deepEqual(await history(bob), []);
-assert.deepEqual((await history(alice))[1], {id:1, city:'Delhi',category:'Police',hidden:1,reviewed:0,status:0});
+assert.deepEqual((await history(alice))[1], {id:1, city:'Delhi',category:'Police',hidden:1,reviewed:0,status:0,revision:0,reason:null,appeal:0});
 assert.equal((await history(alice))[0].reviewed, 1);
 assert.equal((await held.inject({url:'/v1/me/reports'})).statusCode, 401);
 assert.deepEqual((await queue('all&id=2')).map(r => r.id), [2]);
@@ -188,7 +188,7 @@ assert.equal((await held.inject({url:'/admin/queue?id=-5',headers:team})).status
 ok('report history is private, metadata-only and includes review state');
 assert.equal((await held.inject({url:'/admin/counts'})).statusCode, 403);
 const counts = async () => (await held.inject({url:'/admin/counts',headers:team})).json();
-assert.deepEqual(await counts(), {todo:1, flagged:0, published:0});
+assert.deepEqual(await counts(), {todo:1, flagged:0, appeals:0, published:0});
 const [row] = await queue();
 assert.equal(row.hidden, 1);
 for (const field of ['userId','alias','createdAt']) assert.ok(!(field in row));
@@ -200,14 +200,48 @@ assert.equal((await change({ hidden:0, revision:row.revision })).statusCode, 409
 assert.equal((await change({ status:1, hidden:0 })).statusCode, 200);
 assert.equal((await queue()).length, 0);
 assert.equal((await queue('visible')).length, 1);
-assert.deepEqual(await counts(), {todo:0, flagged:0, published:1});
+assert.deepEqual(await counts(), {todo:0, flagged:0, appeals:0, published:1});
+const appeal = (user,revision,extra={}) => held.inject({method:'POST',url:'/v1/me/reports/1/appeal',
+  headers:asUser(user),payload:{revision,...extra}});
+const current = async () => (await history(alice)).find(item => item.id === 1);
+const visible = await current();
+assert.equal((await appeal(alice,visible.revision)).statusCode,409);
+assert.equal((await change({hidden:1,revision:visible.revision,reason:'arbitrary text'})).statusCode,400);
+assert.equal((await change({hidden:0,revision:visible.revision,reason:'scope'})).statusCode,400);
+assert.equal((await change({hidden:1,revision:visible.revision,reason:'privacy'})).statusCode,200);
+const decision = await current();
+assert.equal(decision.reason,'privacy');
+assert.equal((await appeal(bob,decision.revision)).statusCode,409);
+assert.equal((await appeal(alice,visible.revision)).statusCode,409);
+assert.equal((await appeal(alice,decision.revision,{note:'extra'})).statusCode,400);
+const retries = await Promise.all([appeal(alice,decision.revision),appeal(alice,decision.revision)]);
+assert.deepEqual(retries.map(r => r.statusCode).sort(),[204,409]);
+assert.equal((await counts()).todo,1);
+assert.equal((await counts()).appeals,1);
+assert.equal((await queue('appeals')).length,1);
+const appealed = await current();
+assert.equal(appealed.hidden,1);
+assert.equal(appealed.appeal,1);
+assert.equal((await change({hidden:0,revision:decision.revision})).statusCode,409);
+assert.equal((await change({hidden:1,revision:appealed.revision})).statusCode,400);
+assert.equal((await change({hidden:1,revision:appealed.revision,reason:'safety'})).statusCode,200);
+assert.equal((await counts()).todo,0);
+assert.equal((await current()).appeal,2);
+assert.equal((await appeal(alice,(await current()).revision)).statusCode,409);
+assert.equal((await change({hidden:0,revision:(await current()).revision})).statusCode,200);
+assert.equal((await current()).reason,null);
+const published = (await held.inject({url:'/v1/reports/1',headers:asUser(bob)})).json();
+assert.equal(published.id,1);
+for (const field of ['appeal','reason','review_reason','revision']) assert.ok(!(field in published));
+ok('private decisions, one second review, concurrency, stale edits and public field separation');
 assert.equal((await held.inject({method:'POST',url:'/admin/reports/1/ban',headers:team})).statusCode,200);
 assert.equal((await change({ hidden:0 })).statusCode,409);
 assert.equal((await queue('visible')).length,0);
 await held.close();
+const cloudKey = crypto.randomUUID();
 const cloud = await build({ APK_VERSION_CODE:"3", APK_RELEASE_TAG:"v0.4.0", DB_FILE: ':memory:', UPLOAD_DIR: dir + '/test-host',
   RENDER_TEST:'1', REVIEW_FIRST:'0', NODE_ENV:'production',
-  ADMIN_KEY:crypto.randomUUID(), JWT_SECRET:crypto.randomUUID() });
+  ADMIN_KEY:cloudKey, JWT_SECRET:crypto.randomUUID() });
 assert.deepEqual((await cloud.inject('/health')).json(), { ok:true, service:'jannetra-test' });
 assert.deepEqual((await cloud.inject('/v1/release')).json(), { versionCode:3, tag:'v0.4.0' });
 assert.equal((await cloud.inject('/admin/health')).statusCode,403);
@@ -218,6 +252,16 @@ const submission = await cloud.inject({method:'POST',url:'/v1/reports',headers:a
   payload:{city:'Delhi',category:'Police',whenText:'Today',body}});
 assert.equal(submission.statusCode,201);
 assert.deepEqual((await cloud.inject({url:'/v1/reports',headers:asUser(tester)})).json().items,[]);
+const setup = (await cloud.inject({url:'/admin/health',headers:{'x-admin-key':cloudKey}})).json().deployment;
+assert.deepEqual(setup,{testHost:true,reviewFirst:true,cloudRequired:false,hostedDatabase:Boolean(process.env.TEST_PG_PORT),
+  hostedPhotos:false,updateTag:'v0.4.0'});
+const cloudReview = payload => cloud.inject({method:'POST',url:'/admin/reports/1',
+  headers:{'x-admin-key':cloudKey},payload});
+assert.equal((await cloudReview({hidden:0})).statusCode,409);
+assert.equal((await cloudReview({revision:0,hidden:1})).statusCode,400);
+assert.equal((await cloudReview({revision:0,hidden:1,reason:'scope'})).statusCode,200);
+assert.equal((await cloud.inject({url:'/v1/reports',headers:asUser(tester)})).json().items.length,0);
+ok('hosted review requires a current revision and a private reason when hiding');
 await cloud.close();
 ok('cloud test health, moderation gate and private defaults');
 ok('review-first visibility, minimized queue, validation and ban');

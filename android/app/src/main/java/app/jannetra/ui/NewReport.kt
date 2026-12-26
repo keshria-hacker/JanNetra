@@ -137,6 +137,7 @@ fun NewReportScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit) {
 
         SectionLabel(stringResource(R.string.lbl_what))
         BodyField(body, tooShort) { tooShort = false }
+        ContactTools(body.value) { body.value = it }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Counter(body)
             Spacer(Modifier.weight(1f))
@@ -157,6 +158,7 @@ fun NewReportScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit) {
 
         SectionLabel(stringResource(R.string.lbl_office))
         TextFieldBox(office, 80)
+        ContactTools(office.value) { office.value = it }
         Pick(R.string.lbl_when, WhenOptions, whenText)
         SectionLabel(stringResource(R.string.lbl_amount))
         OutlinedTextField(
@@ -255,7 +257,7 @@ fun NewReportScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit) {
                     HorizontalDivider()
                     Text(if (draft.freshAlias) stringResource(R.string.fresh_alias) else draft.alias,
                         style = MaterialTheme.typography.labelLarge)
-                    if (PrivacyCheck.containsContact(draft.body + " " + draft.office)) {
+                    if (PrivacyCheck.containsContact(draft.body) || PrivacyCheck.containsContact(draft.office)) {
                         Text(stringResource(R.string.possible_contact), color = MaterialTheme.colorScheme.error)
                     }
                     Text(stringResource(R.string.review_identity), style = MaterialTheme.typography.bodyMedium)
@@ -329,5 +331,24 @@ private fun DupHint(
     ) {
         Text(stringResource(R.string.similar_found, d.title), style = MaterialTheme.typography.bodySmall)
         TextButton(onClick = { onOpen(d.id) }) { Text(stringResource(R.string.open_it)) }
+    }
+}
+
+/** Only the current editor holds the original. Edits or leaving the screen discard undo. */
+@Composable
+internal fun ContactTools(text: String, update: (String) -> Unit) {
+    var original by remember { mutableStateOf<String?>(null) }
+    val canUndo = original?.let { PrivacyCheck.maskContact(it) == text } == true
+    LaunchedEffect(text) { if (!canUndo) original = null }
+    if (canUndo) {
+        TextButton(onClick = { original?.let(update); original = null }) {
+            Text(stringResource(R.string.undo_text_mask))
+        }
+    } else if (remember(text) { PrivacyCheck.containsContact(text) }) {
+        Text(stringResource(R.string.possible_contact), color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodySmall)
+        TextButton(onClick = { original = text; update(PrivacyCheck.maskContact(text)) }) {
+            Text(stringResource(R.string.mask_contact))
+        }
     }
 }
