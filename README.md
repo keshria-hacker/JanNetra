@@ -5,20 +5,32 @@ Report corruption in your community and track the review on Android. JanNetra as
 > [!WARNING]
 > **Use fictional reports and sample photos only.** JanNetra is under development. Published reports and photos are public. Test data can disappear, and anonymity is not guaranteed.
 
-[![Download Android APK](docs/download-android.svg)](https://github.com/keshria-hacker/JanNetra/actions/runs/51831128986/artifacts/17866576052)
+[![Download Android APK](docs/download-android.svg)](https://github.com/keshria-hacker/JanNetra/actions/runs/51835385755/artifacts/17867747729)
 
-**Android 8.0+** · Test build 0.4.0 · 13 MB ZIP · GitHub sign-in required
+**Android 8.0+** · Test build 0.4.1 · 14.1 MB APK · GitHub sign-in required
 
 ## Install on your phone
 
-1. Sign in to GitHub in your phone’s browser and tap [Download Android APK](https://github.com/keshria-hacker/JanNetra/actions/runs/51831128986/artifacts/17866576052).
-2. Open **Files → Downloads** and extract `jannetra-debug-apk.zip`.
-3. Tap `app-debug.apk` and choose **Install**. If Android asks for permission, allow the file manager to install this APK. You can turn that permission off afterward.
-4. Open **JanNetra**. Choose a city or tap **Skip for now**, then tap **Start**.
+1. Sign in to GitHub in your browser and tap [Download Android APK](https://github.com/keshria-hacker/JanNetra/actions/runs/51835385755/artifacts/17867747729). The APK downloads directly.
+2. Open `JanNetra-Android-Test.apk` in **Downloads** and tap **Install**. If Android asks, allow installs from that browser or file manager. You can switch the permission off afterward.
+3. Open **JanNetra**. Choose a city or tap **Skip for now**, then tap **Start**.
 
-The app connects to the Render test server over Wi-Fi or mobile data. No QR code or computer is needed. GitHub sign-in is only for the download.
+GitHub sign-in is only for the download. JanNetra connects to the Render test server over Wi-Fi or mobile data. No QR code or computer is needed.
 
-**Download expired?** Open [builds from main](https://github.com/keshria-hacker/JanNetra/actions/workflows/build.yml?query=branch%3Amain), choose a successful build and tap **jannetra-debug-apk** under **Artifacts**.
+**Already installed?** Keep your existing app if Android reports a signing conflict. Uninstalling or clearing storage can permanently remove access to your account.
+
+<details>
+<summary>Verify the download or find a newer build</summary>
+
+This is a debug-signed test APK. Its [GitHub build](https://github.com/keshria-hacker/JanNetra/actions/runs/51835385755) recorded this SHA-256 checksum for the file linked above.
+
+```text
+08dfb37151537ec574fa24f3b37a55f5eb5ef8b478dbba883e6746147e9eca5d
+```
+
+GitHub schedules this test download to expire on March 25, 2027. If the link stops working, open [builds from main](https://github.com/keshria-hacker/JanNetra/actions/workflows/build.yml?query=branch%3Amain), select a successful build and tap **JanNetra-Android-Test.apk** under **Artifacts**. Each build has its own checksum and may use a different signing key.
+
+</details>
 
 ## Send a test report
 
@@ -26,7 +38,7 @@ The app connects to the Render test server over Wi-Fi or mobile data. No QR code
 2. To include a sample photo, tap **Add a photo**. Choose **Cover private details**, drag over faces or number plates and tap **Apply to upload copy**. The original stays unchanged on your phone.
 3. Tap **Review before sending**. A moderator can publish your full text and photo. Check both, then tap **Send report**.
 
-Your submission stays out of the public feed until a moderator publishes it. Open **You → My reports** to see your last 50 submissions. Match the report number to messages in **Alerts**.
+The server returns a report number when it accepts your submission. Look for that number in **You → My reports** or **Alerts**. Only a moderator can publish the report. If the connection drops before you see a number, check **My reports** before sending again.
 
 To remove a report, tap **Withdraw** and confirm. This removes the report and discussion and schedules the photo for deletion. People may still have copies they saved earlier.
 
@@ -48,11 +60,11 @@ To remove a report, tap **Withdraw** and confirm. This removes the report and di
 
 ## Help and updates
 
-**The app says “No connection.”** Open the [server health check](https://jannetra-test.onrender.com/health) on the same phone. The free Render service may take a minute to wake up. When you see `"ok":true`, return to JanNetra and tap **Try again**.
+**Is the app connected to Render?** Open **You → Server connection**. The test build should show `jannetra-test.onrender.com`. Tap **Check connection** or **Try again**. The free server may take a minute to wake up. You can also open the [server health check](https://jannetra-test.onrender.com/health) in your browser.
+
+**The server no longer recognizes my account.** Tap **Try again** first. Starting a new account discards local access to the old account, saved items and your draft. Old reports can remain on the server.
 
 **How do I update?** Open **You → App updates → Check GitHub for updates**. When a compatible [GitHub release](https://github.com/keshria-hacker/JanNetra/releases) is available, tap **Update** and confirm in Android. GitHub sees your IP address during checks and downloads.
-
-**Android won’t install an update.** Keep the installed app and its data. Test builds can use different signing keys, which can block an update. Uninstalling or clearing storage may permanently remove access to your account.
 
 ## For moderators and developers
 
@@ -86,7 +98,7 @@ The debug APK is in `android/app/build/outputs/apk/debug/`. The [Android server 
 <details>
 <summary>Hosting, backups and public launch</summary>
 
-Render hosts the Node.js API and moderation panel. Check the active branch in the Render dashboard before deploying. The [Blueprint](render.yaml) specifies `development`. The Android 0.4.0 source is on `main`.
+Render hosts the Node.js API and moderation panel. Check the active branch in the Render dashboard before deploying. The [Blueprint](render.yaml) specifies `development`.
 
 Back up SQLite data and uploads before changing Render settings or redeploying. PostgreSQL and private photo storage require separate configuration. Follow the [cloud setup and recovery guide](docs/CLOUD.md) and test that both data and photos survive a restart and can be restored.
 
