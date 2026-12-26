@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.4 · Android test build
+
+- Alerts now show timestamps when available, an unread count and related updates by report number. Opening a numbered alert marks it read. Read markers are local fingerprints, capped to the loaded inbox when updated. The first upgrade starts with an unread inbox.
+- Saved report numbers remain available even after refreshing the feed. Older reports can be fetched individually, and unavailable bookmarks can be removed. Typing a search does not trigger a server lookup.
+- Continue an in-memory draft from Feed. Sending or discarding clears its category, location and timing for the next report.
+- Review the full photo preview and confirm the privacy check before sending. Voice input prompts before opening the device speech service.
+- Existing server APIs are sufficient for these changes. Second reviews still require server 0.4.3 or later.
+
 ## 0.4.3 · Community review test
 
 - Reports submitted in production start private even when the development override is set. Existing reports keep their visibility.

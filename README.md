@@ -5,13 +5,13 @@ Report corruption in your community and track the review on Android. JanNetra as
 > [!WARNING]
 > **Use fictional reports and sample photos only.** JanNetra is under development. Published reports and photos are public. Test data can disappear, and anonymity is not guaranteed.
 
-[![Download Android APK](docs/download-android.svg)](https://github.com/keshria-hacker/JanNetra/actions/runs/51921112736/artifacts/17901207767)
+[![Download Android APK](docs/download-android.svg)](https://github.com/keshria-hacker/JanNetra/actions/runs/51955883382/artifacts/17915450789)
 
-**Android 8.0+** · Test build 0.4.3 · 14.2 MB APK · GitHub sign-in required
+**Android 8.0+** · Test build 0.4.4 · 14.3 MB APK · GitHub sign-in required
 
 ## Install on your phone
 
-1. Sign in to GitHub in your browser and tap [Download Android APK](https://github.com/keshria-hacker/JanNetra/actions/runs/51921112736/artifacts/17901207767). The APK downloads directly.
+1. Sign in to GitHub in your browser and tap [Download Android APK](https://github.com/keshria-hacker/JanNetra/actions/runs/51955883382/artifacts/17915450789). The APK downloads directly.
 2. Open `JanNetra-Android-Test.apk` in **Downloads** and tap **Install**. If Android asks, allow installs from that browser or file manager. You can switch the permission off afterward.
 3. Open **JanNetra**. Choose a city or tap **Skip for now**, then tap **Start**.
 
@@ -22,10 +22,10 @@ GitHub sign-in is only for the download. JanNetra connects to the Render test se
 <details>
 <summary>Verify the download or find a newer build</summary>
 
-This is a debug-signed test APK. Its [GitHub build](https://github.com/keshria-hacker/JanNetra/actions/runs/51921112736) recorded this SHA-256 checksum for the file linked above.
+This is a debug-signed test APK. Its [GitHub build](https://github.com/keshria-hacker/JanNetra/actions/runs/51955883382) recorded this SHA-256 checksum for the file linked above.
 
 ```text
-41774dc554aab2f3758615aa18347164c51b13d82407681aa6ca10b8de6ce841
+f8abb4791fb36c3502601fcc1e993799fde37c98170860a31bcd4180671b941e
 ```
 
 GitHub schedules this test download to expire on March 26, 2027. If the link stops working, open [builds from main](https://github.com/keshria-hacker/JanNetra/actions/workflows/build.yml?query=branch%3Amain), select a successful build and tap **JanNetra-Android-Test.apk** under **Artifacts**. Each build has its own checksum and may use a different signing key.
@@ -36,7 +36,9 @@ GitHub schedules this test download to expire on March 26, 2027. If the link sto
 
 1. Tap **Report**. Choose a category and city, then describe a fictional incident in 20–500 characters.
 2. To include a sample photo, tap **Add a photo**. Choose **Cover private details**, drag over faces or number plates and tap **Apply to upload copy**. The original stays unchanged on your phone.
-3. Tap **Review before sending**. A moderator can publish your full text and photo. Check both, then tap **Send report**.
+3. Tap **Review before sending**. A moderator can publish your full text and photo. Wait for the photo preview, check for identifying details, tick the confirmation and tap **Send report**.
+
+**Interrupted?** Return to **Report** or tap **Continue your report** at the top of Feed. The app keeps the draft in memory. Closing the app process can erase it.
 
 The server returns a report number when it accepts your submission. Only a moderator can publish the report. If the connection drops before you see a number, check **My reports** before sending again.
 
@@ -48,9 +50,14 @@ The server returns a report number when it accepts your submission. Only a moder
 
 To remove a report, tap **Withdraw** and confirm. This removes the report and discussion and schedules the photo for deletion. People may still have copies they saved earlier.
 
+### Find older reports and updates
+
+- In **Alerts**, tap **Unread** to filter the latest 50 updates. Tap **Related alerts** to see more updates about the same report. You can mark a single alert, a thread or the entire inbox as read. Read status stays on this device.
+- In **You → Saved**, older items may appear as numbers. Tap **Fetch** to check if a report is still public, or **Unsave** to remove the bookmark. You can also enter an exact number like `#42` in an unfiltered feed and tap **Fetch** if it is missing from the loaded results. Fetching sends that number to the server.
+
 ### Why was my report hidden?
 
-With both the Android app and server on 0.4.3, open **You → My reports → Hidden** to see the reviewer’s reason. If you disagree, tap **Request another review** and confirm. Your report stays private while it returns to the queue. You can do this once per report. Check **Pending** for progress.
+With Android and server versions 0.4.3 or later, open **You → My reports → Hidden** to see the reviewer’s reason. If you disagree, tap **Request another review** and confirm. Your report stays private while it returns to the queue. You can do this once per report. Check **Pending** for progress.
 
 A second review can still result in publication of the original text and photo. If you included identifying details, consider withdrawing the report instead. JanNetra does not automatically file a complaint with an authority.
 
@@ -61,13 +68,14 @@ A second review can still result in publication of the original text and photo. 
 | **Feed** | Search public reports, filter by city or category and save reports. |
 | **Explore** | Check public report counts by city, category and office. |
 | **Report** | Write a report, prepare a photo and review both before sending. |
-| **Alerts** | See review decisions and replies. |
+| **Alerts** | Filter unread updates, track reports and read related alerts. |
 | **You** | Track reports, find saved items, follow cities and change privacy or display settings. |
 
 ## Privacy
 
 - JanNetra suggests a new public name for each report and leaves comments off by default. The service can still link activity to your account.
 - Tap **Mask detected details** while writing a report or comment to cover possible phone numbers, IDs or email addresses. Check the result before posting. The tool can miss details or hide unrelated numbers.
+- Voice input uses your phone’s speech service, which may send audio off the device. Avoid speaking personal details.
 - **Copy my loaded reports** includes your report numbers and text from the loaded feed. Other apps may read your clipboard.
 - Leave out names, addresses, phone numbers and identifying details. The app removes photo metadata, but people can still recognize what’s in the picture.
 - Tap **Hide** to cover the app with a notes screen. Tap the **Notes** title three times to return. You can also block screenshots under **You → Screen privacy**.
