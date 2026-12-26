@@ -166,6 +166,7 @@ internal fun TrackingSheet(vm: AppViewModel, number: Long, close: () -> Unit) {
 private fun History(vm: AppViewModel, initialQuery: String = "") {
     val revision by vm.historyRevision.collectAsStateWithLifecycle()
     val busy by vm.withdrawing.collectAsStateWithLifecycle()
+    var appeal by remember { mutableStateOf<Submission?>(null) }
     var pending by remember { mutableStateOf<Long?>(null) }
     var rows by remember { mutableStateOf<List<Submission>?>(null) }
     var loading by remember { mutableStateOf(true) }
@@ -225,13 +226,42 @@ private fun History(vm: AppViewModel, initialQuery: String = "") {
                 Text("#${row.id}  ·  ${row.city} / ${row.category}", style = MaterialTheme.typography.titleMedium)
                 Text(when (row.visibility) {
                     Visibility.Public -> stringResource(R.string.published, Status.entries[row.status.coerceIn(0, 3)].label())
-                    Visibility.Pending -> stringResource(R.string.private_review)
+                    Visibility.Pending -> stringResource(if (row.appeal == 1) R.string.appeal_pending else R.string.private_review)
                     Visibility.Hidden -> stringResource(R.string.private_hidden)
                 }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             TextButton(onClick = { pending = row.id }, enabled = !busy && !loading) { Text(stringResource(R.string.withdraw)) }
         }
+        if (row.hidden == 1 && row.reviewed == 1) {
+            val reason = when (row.reason) {
+                "privacy" -> R.string.reason_privacy
+                "details" -> R.string.reason_details
+                "duplicate" -> R.string.reason_duplicate
+                "scope" -> R.string.reason_scope
+                "safety" -> R.string.reason_safety
+                else -> null
+            }
+            reason?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium) }
+            if (row.canAppeal) {
+                OutlinedButton(onClick = { appeal = row }, enabled = !busy && !loading,
+                    modifier = Modifier.padding(vertical = Space.s)) { Text(stringResource(R.string.request_review)) }
+            } else if (row.appeal == 2) {
+                Text(stringResource(R.string.review_complete), style = MaterialTheme.typography.labelLarge)
+            }
+            Spacer(Modifier.height(Space.s))
+        }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    }
+    appeal?.let { row ->
+        AlertDialog(onDismissRequest = { appeal = null },
+            title = { Text(stringResource(R.string.appeal_title, row.id)) },
+            text = { Text(stringResource(R.string.appeal_note)) },
+            confirmButton = {
+                TextButton(enabled = !busy && !loading, onClick = { appeal = null; vm.requestReview(row) }) {
+                    Text(stringResource(R.string.request_review))
+                }
+            },
+            dismissButton = { TextButton(onClick = { appeal = null }) { Text(stringResource(R.string.cancel)) } })
     }
     Row {
         if (matches.size > limit) TextButton(onClick = { limit += 5 }) { Text(stringResource(R.string.show_more)) }

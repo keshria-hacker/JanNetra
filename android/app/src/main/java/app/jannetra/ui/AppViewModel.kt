@@ -35,6 +35,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun history() = repo.history()
     suspend fun stats() = repo.stats()
 
+    fun requestReview(row: Submission) {
+        if (!row.canAppeal || endingSession.value || !withdrawing.compareAndSet(false, true)) return
+        viewModelScope.launch {
+            try {
+                val accepted = repo.appeal(row)
+                historyRevision.update { it + 1 }
+                events.emit(if (accepted) R.string.appeal_sent else R.string.appeal_check)
+            } finally {
+                withdrawing.value = false
+            }
+        }
+    }
+
     fun withdraw(id: Long) {
         if (!withdrawing.compareAndSet(false, true)) return
         viewModelScope.launch {

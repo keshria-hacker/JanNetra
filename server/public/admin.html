@@ -19,10 +19,15 @@
     <h1>Report queue</h1>
     <div id="counts" class="row" aria-label="Queue totals"></div>
     <p id="health" role="status"></p>
+    <details id="deployment" hidden>
+      <summary>Deployment checks</summary>
+      <ul id="checks"></ul>
+    </details>
     <div class="row" id="filters">
       <label for="show">View</label>
       <select id="show">
         <option value="todo">Needs review</option>
+        <option value="appeals">Second reviews</option>
         <option value="flagged">Flagged</option>
         <option value="visible">Published</option>
         <option value="hidden">Private &amp; hidden</option>

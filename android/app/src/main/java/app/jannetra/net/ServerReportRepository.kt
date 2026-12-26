@@ -158,6 +158,9 @@ internal class ServerReportRepository(
 
     override suspend fun history() = call { api.history() }
     override suspend fun stats() = call { api.stats() }
+    override suspend fun appeal(row: Submission): Boolean =
+        row.canAppeal && call { api.appeal(row.id, ReviewRequest(row.revision)) } != null
+
     override suspend fun withdraw(id: Long): Boolean = pages.withLock {
         if (call { api.withdraw(id) } == null) return false
         _reports.update { rows -> rows.filterNot { it.id == id } }

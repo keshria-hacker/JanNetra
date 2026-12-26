@@ -3,7 +3,11 @@ package app.jannetra.data
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class Submission(val id: Long, val city: String, val category: String, val status: Int, val hidden: Int, val reviewed: Int)
+data class Submission(val id: Long, val city: String, val category: String, val status: Int, val hidden: Int, val reviewed: Int,
+    val reason: String? = null, val appeal: Int = -1, val revision: Long = -1) {
+    // Servers before 0.4.3 omit appeal metadata. Never offer unsupported actions.
+    val canAppeal get() = hidden == 1 && reviewed == 1 && appeal == 0 && revision >= 0
+}
 
 @Serializable
 data class Tally(val name: String, val n: Int)

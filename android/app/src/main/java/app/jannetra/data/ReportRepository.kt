@@ -18,6 +18,7 @@ interface ReportRepository {
     suspend fun retrySession()
     val hasMore: StateFlow<Boolean>
     suspend fun history(): List<Submission>?
+    suspend fun appeal(row: Submission): Boolean = false
     suspend fun withdraw(id: Long): Boolean
     suspend fun stats(): PublicStats?
     suspend fun refresh()

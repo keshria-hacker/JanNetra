@@ -43,3 +43,15 @@ article img{border:1px solid var(--line);object-fit:contain}
   header{padding-block:12px}
   #counts div{font-size:13px}
 }
+
+article label select{display:block;width:100%;margin:6px 0}
+article label span{display:block;color:var(--muted);font-size:14px;font-weight:400}
+.appeal{border-inline-start:3px solid var(--accent);padding-inline-start:12px;color:var(--ink);font-weight:650}
+@media(max-width:620px){
+  #counts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  article .row button{flex:1 1 130px}
+}
+#deployment{margin:0 0 16px;border-bottom:1px solid var(--line);padding-bottom:12px}
+#deployment summary{cursor:pointer;font-weight:600;min-height:36px}
+#checks{padding-left:20px;color:var(--muted);font-size:15px}
+#checks li{margin-bottom:6px;overflow-wrap:anywhere}

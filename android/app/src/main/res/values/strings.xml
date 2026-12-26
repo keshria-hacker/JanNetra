@@ -228,4 +228,16 @@
     <string name="history_no_match">No match in your latest 50 submissions. Older or withdrawn reports may still appear in Alerts.</string>
     <string name="copy_notice">This copies your report text from the loaded feed to the clipboard. Other apps may read it. Your account alias is excluded.</string>
     <string name="dial_missing">This device cannot dial. In an emergency, call 112 from another phone.</string>
+    <string name="request_review">Request another review</string>
+    <string name="appeal_title">Review report #%1$d again?</string>
+    <string name="appeal_note">Moderators will see the same submission again. It stays private until they choose to publish it. You can request this once per report.</string>
+    <string name="appeal_sent">Review requested. Check My reports for the decision.</string>
+    <string name="appeal_check">Could not confirm. Refresh My reports to see the latest decision.</string>
+    <string name="appeal_pending">Private · Second review requested</string>
+    <string name="review_complete">Second review complete</string>
+    <string name="reason_privacy">The report or photo may identify someone.</string>
+    <string name="reason_details">The reviewer needs more detail to assess the incident.</string>
+    <string name="reason_duplicate">The reviewer found a similar report.</string>
+    <string name="reason_scope">The reviewer considers this outside the scope of community corruption reporting.</string>
+    <string name="reason_safety">Publication could put someone at risk.</string>
 </resources>

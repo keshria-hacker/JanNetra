@@ -228,4 +228,16 @@
     <string name="photo_gone">यह फ़ोटो अब फ़ोन पर नहीं है। कृपया इसे फिर से जोड़ें।</string>
     <string name="copy_notice">फ़ीड में लोड हुई आपकी रिपोर्ट का टेक्स्ट क्लिपबोर्ड में कॉपी होगा। दूसरे ऐप इसे पढ़ सकते हैं। आपके खाते का नाम शामिल नहीं होगा।</string>
     <string name="dial_missing">इस डिवाइस से कॉल नहीं हो सकती। आपात स्थिति में दूसरे फ़ोन से 112 पर कॉल करें।</string>
+    <string name="request_review">दोबारा समीक्षा का अनुरोध करें</string>
+    <string name="appeal_title">रिपोर्ट #%1$d की फिर से समीक्षा करें?</string>
+    <string name="appeal_note">मॉडरेटर इसी रिपोर्ट को फिर से देखेंगे। जब तक वे इसे प्रकाशित नहीं करते, यह निजी रहेगी। आप हर रिपोर्ट के लिए एक बार अनुरोध कर सकते हैं।</string>
+    <string name="appeal_sent">अनुरोध भेज दिया है। निर्णय के लिए मेरी रिपोर्ट देखें।</string>
+    <string name="appeal_check">पुष्टि नहीं हो सकी। नया निर्णय देखने के लिए मेरी रिपोर्ट रीफ़्रेश करें।</string>
+    <string name="appeal_pending">निजी · दोबारा समीक्षा का अनुरोध भेजा गया</string>
+    <string name="review_complete">दूसरी समीक्षा पूरी हुई</string>
+    <string name="reason_privacy">रिपोर्ट या फ़ोटो से किसी की पहचान हो सकती है।</string>
+    <string name="reason_details">घटना की जाँच के लिए और विवरण चाहिए।</string>
+    <string name="reason_duplicate">समीक्षक को ऐसी ही दूसरी रिपोर्ट मिली।</string>
+    <string name="reason_scope">समीक्षक के अनुसार यह विषय सामुदायिक भ्रष्टाचार रिपोर्ट के दायरे से बाहर है।</string>
+    <string name="reason_safety">प्रकाशन से किसी को ख़तरा हो सकता है।</string>
 </resources>

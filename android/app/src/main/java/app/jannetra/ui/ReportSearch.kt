@@ -48,7 +48,7 @@ internal enum class Visibility { Pending, Public, Hidden }
 
 internal val Submission.visibility get() = when {
     hidden == 0 -> Visibility.Public
-    reviewed == 0 -> Visibility.Pending
+    reviewed == 0 || appeal == 1 -> Visibility.Pending
     else -> Visibility.Hidden
 }
 

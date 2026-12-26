@@ -249,4 +249,22 @@ class RepositoryTest {
         assertFalse(repo.hasMore.value)
         assertEquals(2, attempts.get())
     }
+
+    @Test fun secondReviewOnlySendsRevisionForEligiblePrivateReport() = runBlocking {
+        val repo = backend { 204 to "" }
+        val legacy = Net.json.decodeFromString<app.jannetra.data.Submission>(
+            """{"id":12,"city":"Delhi","category":"Other","status":0,"hidden":1,"reviewed":1}""")
+        assertFalse(repo.appeal(legacy))
+        val row = legacy.copy(revision = 4, appeal = 0, reason = "privacy")
+        assertFalse(repo.appeal(row.copy(hidden = 0)))
+        assertFalse(repo.appeal(row.copy(reviewed = 0)))
+        assertFalse(repo.appeal(row.copy(appeal = 1)))
+        assertFalse(repo.appeal(row.copy(appeal = 2)))
+        assertTrue(repo.appeal(row))
+        val sent = requests.single()
+        assertEquals("/v1/me/reports/12/appeal", sent.path())
+        val body = Buffer()
+        sent.body!!.writeTo(body)
+        assertEquals("""{"revision":4}""", body.readUtf8())
+    }
 }
