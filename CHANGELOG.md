@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.3 · Community review test
+
+- Reports submitted in production start private even when the development override is set. Existing reports keep their visibility.
+- Android shows the moderator’s private reason and offers one second review for a hidden decision on a compatible server. A request never publishes the report.
+- The moderator panel adds a second-review queue, reason selection and deployment checks. Production and Render test decisions require the latest report revision.
+- SQLite and PostgreSQL preserve review metadata through schema upgrades and snapshot import. See the [launch requirements](docs/COMMUNITY.md) for remaining blockers.
+
 ## 0.4.2 · Android test build
 
 - Tap a numbered alert or the confirmation after sending a report to check its status. Search the latest 50 submissions by number, category or city in **You → My reports**. Filter by pending, public or hidden.

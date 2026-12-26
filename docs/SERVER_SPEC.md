@@ -24,7 +24,7 @@ See START_HERE.md. Settings live in `server/.env` (copy `.env.example`).
 |---|---|---|
 | PORT, HOST | Where it listens. Use HOST=127.0.0.1 behind Caddy | 8787, 127.0.0.1 |
 | JWT_SECRET, ADMIN_KEY | Long random strings. Weak values are refused when NODE_ENV=production | none |
-| REVIEW_FIRST | Hold new reports for explicit publication. Setting 0 enables immediate publication. Existing reports are unchanged. | 1 |
+| REVIEW_FIRST | Hold new reports for explicit publication. Setting 0 enables immediate publication only outside production and Render test mode. Existing reports are unchanged. | 1 |
 | TRUST_PROXY | 1 behind Caddy or nginx, so limits see each visitor's address | 0 |
 | SIGNUPS_PER_HOUR | New accounts per IP. Indian mobile networks share IPs, so do not set it too low | 30 |
 | REPORTS_PER_HOUR | Reports per account | 10 |
@@ -54,7 +54,8 @@ Next steps: Play Integrity check in `/v1/auth/anonymous` (hook is marked in serv
 | POST /v1/auth/refresh {refreshToken} | New tokens (old refresh token stops working) |
 | GET /v1/me | alias, report count, confirmed count, trusted |
 | POST /v1/me/alias | New random name |
-| GET /v1/me/reports | Latest 50 submissions for this account. Returns only id, city, category, status, hidden and reviewed. Hidden and unreviewed means awaiting review. |
+| GET /v1/me/reports | Latest 50 submissions for this account. Includes id, city, category, status, hidden, reviewed, revision, reason and appeal. Appeal values are 0 (unused), 1 (pending) and 2 (completed). Reasons are private. |
+| POST /v1/me/reports/{id}/appeal | Send only `{"revision": 1}` using the revision from history. Returns 204 for the first eligible request by the author of a hidden reviewed report. Malformed requests return 400. Stale, duplicate, unowned and ineligible requests return 409. Refresh history if the response is lost. |
 | DELETE /v1/me/reports/{id} | Withdraw one owned submission. Returns 204 on deletion and 404 for absent or unowned IDs. |
 | DELETE /v1/me/reports | Delete all my reports |
 | DELETE /v1/me | Delete my account and everything I own |
@@ -71,11 +72,11 @@ Next steps: Play Integrity check in `/v1/auth/anonymous` (hook is marked in serv
 | GET /v1/stream | Server-sent events: `report`, `confirm` |
 | GET /health | Public readiness check, HTTP 503 if database or storage is unavailable |
 | GET /v1/release | Public Android version code and GitHub release tag |
-| GET /admin/health | Authenticated database and photo storage status |
+| GET /admin/health | Authenticated database and photo storage status, deployment settings and update tag |
 | GET /admin | Moderation web page |
-| GET /admin/counts | Totals for needs review, flagged and published. Requires x-admin-key. |
-| GET /admin/queue | Up to 25 rows by descending ID. Use show=todo, flagged, visible, hidden or all and before=ID. An optional id=ID narrows the selected view. Requires x-admin-key. |
-| POST /admin/reports/{id} {status 0-3, hidden 0/1, officialResponse} | Moderate. Changing status alerts the author |
+| GET /admin/counts | Totals for needs review, second reviews, flagged and published. Counts overlap. Requires x-admin-key. |
+| GET /admin/queue | Up to 25 rows by descending ID. Use show=todo, appeals, flagged, visible, hidden or all and before=ID. An optional id=ID narrows the selected view. Requires x-admin-key. |
+| POST /admin/reports/{id} {revision, status 0-3, hidden 0/1, officialResponse, reason} | Production and Render test require the current revision. Hiding requires a private reason (privacy, details, duplicate, scope or safety). Omit reason when publishing or saving details. Saving details alone leaves a second review pending. Publication, hiding or banning the author closes it. Publication clears the reason. |
 | POST /admin/reports/{id}/ban | Ban via report without disclosing the account ID |
 | POST /admin/users/{id}/ban | Ban and hide everything they posted |
 
