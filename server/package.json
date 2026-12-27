@@ -5,7 +5,7 @@
   "private": true,
   "scripts": {
     "start": "node --env-file=.env server.js",
-    "test": "node test.js && node --test durability.test.js",
+    "test": "node test.js && node --test admin.test.js durability.test.js",
     "import-snapshot": "node import-snapshot.js"
   },
   "engines": {

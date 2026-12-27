@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { photoStore } from './photos.js';
 import { pathToFileURL } from 'node:url';
+import { adminAccess } from './admin-access.js';
 import { monitor } from './monitor.js';
 import { openStore } from './store.js';
 
@@ -105,8 +106,9 @@ export async function build(env = process.env) {
     if (u.banned) return reply.code(403).send({ error: 'banned' }); // 403 so the app does not make a new account
     req.me = u;
   });
-  const isAdmin = (req) => !!adminKey && crypto.timingSafeEqual(
-    Buffer.from(sha(String(req.headers['x-admin-key'] || ''))), Buffer.from(sha(adminKey)));
+  const desk = adminAccess(adminKey);
+  desk.register(app);
+  const isAdmin = desk.authorized;
   const admin = async (req, reply) => {
     if (!isAdmin(req)) return reply.code(403).send({ error: 'forbidden' });
   };
@@ -453,15 +455,26 @@ export async function build(env = process.env) {
     ['/admin', 'admin.html', 'text/html'],
     ['/admin/style.css', 'admin.css', 'text/css'],
     ['/admin/panel.js', 'admin.js', 'text/javascript'],
+    ['/admin/session.js', 'session.js', 'text/javascript'],
+    ['/admin/review.js', 'review.js', 'text/javascript'],
+    ['/admin/manifest.webmanifest', 'admin.webmanifest', 'application/manifest+json'],
+    ['/admin/desk.svg', 'desk.svg', 'image/svg+xml'],
+    ['/admin/icon.svg', 'icon.svg', 'image/svg+xml'],
   ]) {
     let asset = fs.readFileSync(new URL('./public/' + file, import.meta.url), 'utf8');
     if (testHost && route === '/admin') {
-      asset = asset.replace('<main>', '<main><p role="alert">Temporary test server. Use fictional data only. Reports and photos may disappear.</p>');
+      asset = asset.replace('<!-- test notice -->', '<p class="test" role="alert">Temporary test server · Fictional data only. Reports may disappear.</p>');
     }
     app.get(route, async (req, reply) => reply.type(type + '; charset=utf-8')
-      .header('content-security-policy', "default-src 'none'; connect-src 'self'; script-src 'self'; style-src 'self'; img-src blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+      .header('content-security-policy', "default-src 'none'; connect-src 'self'; script-src 'self'; worker-src 'none'; style-src 'self'; manifest-src 'self'; img-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
       .send(asset));
   }
+  for (const size of [192, 512]) {
+    const icon = await sharp(fs.readFileSync(new URL('./public/icon.svg', import.meta.url)))
+      .resize(size, size).png().toBuffer();
+    app.get(`/admin/icon-${size}.png`, async (req, reply) => reply.type('image/png').send(icon));
+  }
+  const revisionRequired = req => strictReview || !!req.headers['x-admin-session'];
   const team = { preHandler: admin, config: { rateLimit: { max: 90, timeWindow: '1 minute' } } };
   const filters = new Map([
     ['todo', '(reviewed=0 OR flags>0 OR appeal=1)'], ['appeals', 'appeal=1'], ['flagged', 'flags>0'],
@@ -514,10 +527,10 @@ export async function build(env = process.env) {
     const r = await db.get('SELECT id,user_id,city,hidden,status,revision,appeal,reviewed,review_reason FROM reports WHERE id=?', req.params.id);
     if (!r) return reply.code(404).send({ error: 'not_found' });
     const { status, hidden, officialResponse, revision } = req.body || {};
-    if ((strictReview || revision !== undefined || r.appeal === 1 || req.body?.reason !== undefined) && r.revision !== revision)
+    if ((revisionRequired(req) || revision !== undefined || r.appeal === 1 || req.body?.reason !== undefined) && r.revision !== revision)
       return reply.code(409).send({ error: 'stale_review' });
     if ((req.body?.reason !== undefined && (hidden !== 1 || !reasons.has(req.body.reason))) ||
-        ((strictReview || r.appeal === 1) && hidden === 1 && !req.body.reason))
+        ((revisionRequired(req) || r.appeal === 1) && hidden === 1 && !req.body.reason))
       return reply.code(400).send({ error: 'bad_reason' });
     if ((status === undefined && hidden === undefined && officialResponse === undefined) ||
         (status !== undefined && ![0, 1, 2, 3].includes(status)) ||
@@ -536,12 +549,17 @@ export async function build(env = process.env) {
     await db.run('DELETE FROM flags WHERE report_id IN (SELECT id FROM reports WHERE user_id=?)', id);
   });
   app.post('/admin/reports/:id/ban', team, async (req, reply) => {
-    const report = await db.get('SELECT user_id FROM reports WHERE id=?', req.params.id);
-    if (!report) return reply.code(404).send({ error: 'not_found' });
-    await ban(report.user_id);
-    return { ok: true };
+    return db.transaction(async () => {
+      const report = await db.get('SELECT user_id, revision FROM reports WHERE id=?' + (db.pg ? ' FOR UPDATE' : ''), req.params.id);
+      if (!report) return reply.code(404).send({ error: 'not_found' });
+      if ((revisionRequired(req) || req.body?.revision !== undefined) &&
+          req.body?.revision !== report.revision) return reply.code(409).send({ error: 'stale_review' });
+      await ban(report.user_id);
+      return { ok: true };
+    });
   });
-  app.post('/admin/users/:id/ban', team, async req => {
+  app.post('/admin/users/:id/ban', team, async (req, reply) => {
+    if (!desk.hasKey(req)) return reply.code(403).send({ error: 'forbidden' });
     await ban(req.params.id);
     return { ok: true };
   });

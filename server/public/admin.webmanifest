@@ -1,0 +1,16 @@
+{
+  "name": "JanNetra Admin",
+  "short_name": "JN Admin",
+  "description": "Review community reports and second review requests.",
+  "id": "/admin",
+  "start_url": "/admin",
+  "scope": "/admin",
+  "display": "standalone",
+  "theme_color": "#123f39",
+  "background_color": "#f7f6ef",
+  "icons": [
+    { "src": "/admin/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/admin/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/admin/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
