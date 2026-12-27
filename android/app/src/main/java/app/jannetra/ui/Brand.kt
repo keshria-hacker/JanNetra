@@ -10,12 +10,14 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.jannetra.R
 
 @Composable
-fun Wordmark() {
+fun Wordmark(showName: Boolean = true) {
     val ink = MaterialTheme.colorScheme.onBackground
     val accent = MaterialTheme.colorScheme.primary
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -32,7 +34,7 @@ fun Wordmark() {
             drawCircle(accent, h * .29f)
             drawCircle(ink, h * .15f)
         }
-        Text(stringResource(R.string.app_name), fontSize = 23.sp, fontWeight = FontWeight.Bold,
+        if (showName) Text(stringResource(R.string.app_name), fontSize = 23.sp, fontWeight = FontWeight.Bold,
             letterSpacing = (-1).sp, color = ink)
     }
 }
@@ -40,7 +42,7 @@ fun Wordmark() {
 @Composable
 fun ScreenTitle(title: String) {
     Text(title, style = MaterialTheme.typography.headlineMedium,
-        modifier = Modifier.padding(top = Space.s, bottom = Space.m))
+        modifier = Modifier.semantics { heading() }.padding(top = Space.s, bottom = Space.m))
 }
 
 @Composable

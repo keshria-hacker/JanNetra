@@ -65,7 +65,7 @@ fun StatusMark(s: Status) {
 @Composable
 fun ChipGroup(options: List<String>, selected: String, onSelect: (String) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) {
-        options.forEach { o -> FilterChip(selected = o == selected, onClick = { onSelect(o) }, label = { Text(o) }) }
+        options.forEach { o -> FilterChip(selected = o == selected, onClick = { onSelect(o) }, label = { Text(optionLabel(o)) }) }
     }
 }
 
@@ -79,23 +79,25 @@ fun SectionLabel(text: String) {
 
 @Composable
 fun Photo(r: Report, height: Dp) {
-    Box(
-        Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
-        contentAlignment = Alignment.BottomStart,
-    ) {
-        if (r.photoUrl != null) {
-            val context = LocalContext.current
-            val request = remember(context, r.photoUrl) {
-                ImageRequest.Builder(context).data(r.photoUrl).diskCachePolicy(CachePolicy.DISABLED)
-                    .memoryCachePolicy(CachePolicy.DISABLED).build()
-            }
-            AsyncImage(model = request, contentDescription = stringResource(R.string.lbl_photo), contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        } else {
-            Text(
-                stringResource(R.string.photo_note), style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(Space.s),
-            )
-        }
+    var failed by remember(r.photoUrl) { mutableStateOf(false) }
+    val url = r.photoUrl
+    if (url == null || failed) {
+        Text(stringResource(R.string.photo_note), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = Space.s))
+        return
+    }
+    val context = LocalContext.current
+    val request = remember(context, url) {
+        ImageRequest.Builder(context).data(url).diskCachePolicy(CachePolicy.DISABLED)
+            .memoryCachePolicy(CachePolicy.DISABLED).build()
+    }
+    var loading by remember(request) { mutableStateOf(true) }
+    Box(Modifier.fillMaxWidth().height(height).clip(MaterialTheme.shapes.medium)
+        .background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+        if (loading) CircularProgressIndicator(Modifier.size(24.dp))
+        AsyncImage(model = request, contentDescription = stringResource(R.string.lbl_photo),
+            onSuccess = { loading = false }, onError = { failed = true },
+            contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
     }
 }
 
@@ -103,7 +105,7 @@ fun Photo(r: Report, height: Dp) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FeedScreen(vm: AppViewModel, onResumeDraft: () -> Unit, onOpen: (Long) -> Unit) {
+fun FeedScreen(vm: AppViewModel, track: () -> Unit, onResumeDraft: () -> Unit, onOpen: (Long) -> Unit) {
     val items by vm.feed.collectAsStateWithLifecycle()
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val hasMore by vm.hasMore.collectAsStateWithLifecycle()
@@ -112,7 +114,8 @@ fun FeedScreen(vm: AppViewModel, onResumeDraft: () -> Unit, onOpen: (Long) -> Un
     val loading = status.refreshing
     val listState = rememberLazyListState()
     var showFilters by rememberSaveable { mutableStateOf(false) }
-    val cityChips = (listOf("All", "Following", f.city) + prefs?.follow.orEmpty() + Cities).distinct()
+    val cityChips = (listOf("All", "Following", f.city) + prefs?.follow.orEmpty()).distinct()
+    var compact by rememberSaveable { mutableStateOf(false) }
 
     val activeFilters = f.count
     val paging by vm.loadingMore.collectAsStateWithLifecycle()
@@ -127,22 +130,17 @@ fun FeedScreen(vm: AppViewModel, onResumeDraft: () -> Unit, onOpen: (Long) -> Un
 
     PullToRefreshBox(isRefreshing = loading, onRefresh = { vm.refresh() }, modifier = Modifier.fillMaxSize()) {
         LazyColumn(state = listState, contentPadding = PaddingValues(bottom = Space.xl)) {
-            if (!vm.sending.value && (vm.draftBody.value.isNotBlank() || vm.photoPath.value != null ||
-                    vm.draftOffice.value.isNotBlank() || vm.draftAmount.value.isNotBlank())) {
-                item(key = "draft") {
-                    Surface(onClick = onResumeDraft, color = MaterialTheme.colorScheme.primaryContainer,
-                        shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth().padding(Space.l)) {
-                        Column(Modifier.padding(Space.m)) {
-                            Text(stringResource(R.string.resume_report), style = MaterialTheme.typography.titleMedium)
-                            Text(stringResource(R.string.memory_only), style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                }
+            item(key = "start") {
+                ReportHeader(vm.hasDraft, vm.sending.value, onResumeDraft, track)
             }
             item(key = "search", contentType = "search") {
                 Row(Modifier.padding(horizontal = Space.l).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    ScreenTitle(stringResource(R.string.public_feed))
-                    Spacer(Modifier.weight(1f))
+                    Box(Modifier.weight(1f)) { ScreenTitle(stringResource(R.string.public_feed)) }
+                    if (f == FeedFilter() && items.isNotEmpty()) {
+                        TextButton(onClick = { compact = !compact }) {
+                            Text(stringResource(if (compact) R.string.entry_full else R.string.entry_compact))
+                        }
+                    }
                     if (f != FeedFilter()) TextButton(onClick = { vm.filter.value = FeedFilter() }) {
                         Text(stringResource(R.string.clear))
                     }
@@ -178,9 +176,6 @@ fun FeedScreen(vm: AppViewModel, onResumeDraft: () -> Unit, onOpen: (Long) -> Un
                     contentPadding = PaddingValues(horizontal = Space.l, vertical = Space.s),
                     horizontalArrangement = Arrangement.spacedBy(Space.s),
                 ) {
-                    item(key = "place-picker") {
-                        PlacePicker(vm, null) { place -> vm.filter.update { it.copy(city = place) } }
-                    }
                     items(cityChips, key = { it }) { c ->
                         FilterChip(
                             selected = f.city == c,
@@ -191,11 +186,14 @@ fun FeedScreen(vm: AppViewModel, onResumeDraft: () -> Unit, onOpen: (Long) -> Un
                                         NO_PLACE -> stringResource(R.string.no_place)
                                         "All" -> stringResource(R.string.filter_all)
                                         "Following" -> stringResource(R.string.filter_following)
-                                        else -> c
+                                        else -> areaLabel(c)
                                     }
                                 )
                             },
                         )
+                    }
+                    item(key = "place-picker") {
+                        PlacePicker(vm, null) { place -> vm.filter.update { it.copy(city = place) } }
                     }
                 }
             }
@@ -214,7 +212,7 @@ fun FeedScreen(vm: AppViewModel, onResumeDraft: () -> Unit, onOpen: (Long) -> Un
             }
             if (items.isEmpty() && !loading && status.feedIssue == null) {
                 item(key = "empty", contentType = "empty") {
-                    if (f == FeedFilter()) EmptyState(stringResource(R.string.empty_public), stringResource(R.string.review_wait))
+                    if (f == FeedFilter()) EmptyState(stringResource(R.string.home_empty), stringResource(R.string.home_wait))
                     else {
                         EmptyState(stringResource(R.string.no_matches))
                         if (f == FeedFilter(query = f.query)) {
@@ -227,7 +225,7 @@ fun FeedScreen(vm: AppViewModel, onResumeDraft: () -> Unit, onOpen: (Long) -> Un
             }
             items(items, key = { it.id }, contentType = { "report" }) { r ->
                 ReportRow(
-                    r = r,
+                    r = r, compact = compact,
                     saved = r.id.toString() in prefs?.saved.orEmpty(),
                     onSave = { vm.toggle(Keys.saved, r.id.toString()) },
                     onOpen = { onOpen(r.id) },
@@ -294,18 +292,21 @@ private fun FilterSheet(f: FeedFilter, categories: List<String>, onChange: ((Fee
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ReportRow(r: Report, saved: Boolean, onSave: () -> Unit, onOpen: () -> Unit, onConfirm: () -> Unit, modifier: Modifier = Modifier) {
+fun ReportRow(r: Report, compact: Boolean, saved: Boolean, onSave: () -> Unit, onOpen: () -> Unit, onConfirm: () -> Unit, modifier: Modifier = Modifier) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
+    Column(modifier.padding(horizontal = Space.l, vertical = 5.dp).fillMaxWidth()
+        .clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surface)) {
         Column(Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(horizontal = Space.l, vertical = Space.m)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(r.city + "  /  " + r.category, style = MaterialTheme.typography.labelLarge,
+                Text(areaLabel(r.city) + "  ·  " + optionLabel(r.category), style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.primary)
                 Text("#" + r.id, style = MaterialTheme.typography.labelMedium, color = muted)
             }
             Spacer(Modifier.height(Space.s))
-            Narrative(r, preview = true)
-            if (r.hasPhoto) {
+            if (compact) Text(r.title.ifBlank { r.body }, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.titleMedium)
+            else Narrative(r, preview = true)
+            if (!compact && r.hasPhoto) {
                 Spacer(Modifier.height(Space.m))
                 Photo(r, 168.dp)
             }
@@ -316,12 +317,12 @@ fun ReportRow(r: Report, saved: Boolean, onSave: () -> Unit, onOpen: () -> Unit,
                     Spacer(Modifier.width(6.dp))
                     Text(r.status.label(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                 }
-                Text(r.whenText, style = MaterialTheme.typography.labelMedium, color = muted)
+                Text(optionLabel(r.whenText), style = MaterialTheme.typography.labelMedium, color = muted)
                 if (r.commentsOpen) Text(stringResource(R.string.n_comments, r.commentCount),
                     style = MaterialTheme.typography.labelMedium, color = muted)
             }
         }
-        FlowRow(Modifier.padding(horizontal = Space.l).padding(bottom = Space.s),
+        if (!compact) FlowRow(Modifier.padding(horizontal = Space.l).padding(bottom = Space.s),
             horizontalArrangement = Arrangement.spacedBy(Space.m)) {
             if (r.mine || r.confirmedByMe) {
                 Text(stringResource(if (r.mine) R.string.your_report else R.string.you_confirmed, r.confirmations),
@@ -331,7 +332,6 @@ fun ReportRow(r: Report, saved: Boolean, onSave: () -> Unit, onOpen: () -> Unit,
             }
             FilterChip(selected = saved, onClick = onSave, label = { Text(stringResource(if (saved) R.string.saved else R.string.save)) })
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 
@@ -408,7 +408,8 @@ fun DetailSheet(id: Long, vm: AppViewModel, p: UserPrefs, say: (String) -> Unit,
     ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         LazyColumn(Modifier.imePadding(), contentPadding = PaddingValues(start = Space.l, end = Space.l, bottom = Space.xl)) {
             item {
-                Text("${report.alias} · ${report.city} · ${report.category} · ${report.whenText}", style = MaterialTheme.typography.labelMedium, color = muted)
+                ScreenTitle(stringResource(R.string.report_number, id))
+                Text("${report.alias} · ${areaLabel(report.city)} · ${optionLabel(report.category)} · ${optionLabel(report.whenText)}", style = MaterialTheme.typography.labelMedium, color = muted)
                 Spacer(Modifier.height(Space.s))
                 Narrative(report, preview = false)
                 if (report.hasPhoto) { Spacer(Modifier.height(Space.m)); Photo(report, 220.dp) }
@@ -421,16 +422,11 @@ fun DetailSheet(id: Long, vm: AppViewModel, p: UserPrefs, say: (String) -> Unit,
                     )
                 }
                 Spacer(Modifier.height(Space.l))
-                Status.entries.forEach { s ->
-                    val done = s.ordinal <= report.status.ordinal
-                    Row(Modifier.padding(vertical = Space.xs), verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            Modifier.size(10.dp).clip(RoundedCornerShape(50))
-                                .background(if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Text(s.label(), color = if (done) MaterialTheme.colorScheme.onSurface else muted)
-                    }
+                Text(stringResource(R.string.report_status), color = muted, style = MaterialTheme.typography.labelMedium)
+                Row(Modifier.padding(vertical = Space.s), verticalAlignment = Alignment.CenterVertically) {
+                    StatusMark(report.status)
+                    Spacer(Modifier.width(Space.s))
+                    Text(report.status.label(), style = MaterialTheme.typography.titleMedium)
                 }
                 report.officialResponse?.let {
                     Column(
@@ -453,11 +449,15 @@ fun DetailSheet(id: Long, vm: AppViewModel, p: UserPrefs, say: (String) -> Unit,
                         onClick = { openUrl(ctx, "https://wa.me/?text=" + Uri.encode(shareLine)) },
                         label = { Text(stringResource(R.string.whatsapp)) },
                     )
-                    FilterChip(
+                    if (!report.mine && !report.confirmedByMe) {
+                        AssistChip(onClick = { vm.confirm(id) },
+                            label = { Text(stringResource(R.string.see_too, report.confirmations)) })
+                    }
+                    if (report.city != NO_PLACE) FilterChip(
                         selected = report.city in p.follow,
                         onClick = { vm.toggle(Keys.follow, report.city) },
                         label = {
-                            Text(stringResource(if (report.city in p.follow) R.string.following_city else R.string.follow_city, report.city))
+                            Text(stringResource(if (report.city in p.follow) R.string.following_city else R.string.follow_city, areaLabel(report.city)))
                         },
                     )
                     if (indianPlace(report.city)) AssistChip(onClick = { copyText(ctx, rtiText(report)); say(rtiMsg) }, label = { Text(stringResource(R.string.draft_rti)) })

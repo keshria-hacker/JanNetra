@@ -6,6 +6,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -32,103 +38,111 @@ fun YouScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit, say: (Stri
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         ScreenTitle(stringResource(R.string.profile_title))
-        Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
-            Column(Modifier.fillMaxWidth().padding(Space.l)) {
-                Text(stringResource(R.string.you_alias), style = MaterialTheme.typography.labelLarge, color = muted)
-                Text(p.alias, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(vertical = Space.xs))
-                Text(stringResource(R.string.alias_note), style = MaterialTheme.typography.bodySmall, color = muted)
-                TextButton(onClick = vm::rerollAlias) { Text(stringResource(R.string.new_name)) }
+        History(vm)
+        Spacer(Modifier.height(Space.l))
+        SettingsGroup(R.string.sec_saved) {
+            if (saved.isEmpty()) Text(stringResource(R.string.saved_empty), color = muted)
+            if (saved.isNotEmpty()) {
+                val loaded = remember(all) { all.associateBy { it.id } }
+                var limit by remember { mutableIntStateOf(3) }
+                if (saved.any { it !in loaded }) Text(stringResource(R.string.saved_lookup_note),
+                    color = muted, style = MaterialTheme.typography.bodySmall)
+                saved.take(limit).forEach { id ->
+                    key(id) {
+                        val row = loaded[id]
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f)) {
+                                if (row != null) Text("#$id  ·  ${row.title}",
+                                    Modifier.fillMaxWidth().clickable { onOpen(id) }.padding(vertical = Space.l),
+                                    fontWeight = FontWeight.Medium)
+                                else LookupButton(id, vm, onOpen)
+                            }
+                            TextButton(onClick = { vm.toggle(Keys.saved, id.toString()) }) {
+                                Text(stringResource(R.string.remove_saved))
+                            }
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    }
+                }
+                if (limit < saved.size) TextButton(onClick = { limit += 5 }) { Text(stringResource(R.string.show_more)) }
+                if (limit > 3) TextButton(onClick = { limit = 3 }) { Text(stringResource(R.string.show_less)) }
             }
         }
-        History(vm)
-        ConnectionDetails(vm)
-        SectionLabel(stringResource(R.string.sec_saved))
-        if (saved.isEmpty()) Text(stringResource(R.string.saved_empty), color = muted)
-        if (saved.isNotEmpty()) {
-            val loaded = remember(all) { all.associateBy { it.id } }
-            var limit by remember { mutableIntStateOf(3) }
-            if (saved.any { it !in loaded }) Text(stringResource(R.string.saved_lookup_note),
-                color = muted, style = MaterialTheme.typography.bodySmall)
-            saved.take(limit).forEach { id ->
-                key(id) {
-                    val row = loaded[id]
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f)) {
-                            if (row != null) Text("#$id  ·  ${row.title}",
-                                Modifier.fillMaxWidth().clickable { onOpen(id) }.padding(vertical = Space.l),
-                                fontWeight = FontWeight.Medium)
-                            else LookupButton(id, vm, onOpen)
-                        }
-                        TextButton(onClick = { vm.toggle(Keys.saved, id.toString()) }) {
-                            Text(stringResource(R.string.remove_saved))
-                        }
-                    }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        SettingsGroup(R.string.settings_font) {
+            Text(stringResource(R.string.theme))
+            Spacer(Modifier.height(6.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("auto" to R.string.th_auto, "light" to R.string.th_light, "dark" to R.string.th_dark).forEach { (k, l) ->
+                    FilterChip(selected = p.theme == k, onClick = { vm.setTheme(k) }, label = { Text(stringResource(l)) })
                 }
             }
-            if (limit < saved.size) TextButton(onClick = { limit += 5 }) { Text(stringResource(R.string.show_more)) }
-            if (limit > 3) TextButton(onClick = { limit = 3 }) { Text(stringResource(R.string.show_less)) }
+            SwitchRow(stringResource(R.string.large_text), null, p.bigText) { vm.setFlag(Keys.bigText, it) }
+            SectionLabel(stringResource(R.string.privacy_controls))
+            SwitchRow(stringResource(R.string.auto_hide), stringResource(R.string.auto_hide_sub), p.autoHide) { vm.setFlag(Keys.autoHide, it) }
+            SwitchRow(stringResource(R.string.block_shots), stringResource(R.string.block_shots_sub), p.blockShots) { vm.setFlag(Keys.blockShots, it) }
         }
-
-        SectionLabel(stringResource(R.string.updates))
-        Text(stringResource(R.string.update_info, app.jannetra.BuildConfig.VERSION_NAME),
-            style = MaterialTheme.typography.bodyMedium, color = muted)
-        if (app.jannetra.BuildConfig.API_BASE_URL.isNotBlank()) {
-            SwitchRow(stringResource(R.string.auto_update), null, p.autoUpdate) { vm.setFlag(Keys.autoUpdate, it) }
-        }
-        OutlinedButton(onClick = vm.updater::check, modifier = Modifier.padding(top = Space.s)) {
-            Text(stringResource(R.string.check_updates))
-        }
-
-        SectionLabel(stringResource(R.string.sec_settings))
-        Text(stringResource(R.string.theme))
-        Spacer(Modifier.height(6.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("auto" to R.string.th_auto, "light" to R.string.th_light, "dark" to R.string.th_dark).forEach { (k, l) ->
-                FilterChip(selected = p.theme == k, onClick = { vm.setTheme(k) }, label = { Text(stringResource(l)) })
-            }
-        }
-        SwitchRow(stringResource(R.string.large_text), null, p.bigText) { vm.setFlag(Keys.bigText, it) }
-        SectionLabel(stringResource(R.string.privacy_controls))
-        SwitchRow(stringResource(R.string.auto_hide), stringResource(R.string.auto_hide_sub), p.autoHide) { vm.setFlag(Keys.autoHide, it) }
-        SwitchRow(stringResource(R.string.block_shots), stringResource(R.string.block_shots_sub), p.blockShots) { vm.setFlag(Keys.blockShots, it) }
-        Spacer(Modifier.height(8.dp))
-        Text(stringResource(R.string.home_city))
-        Spacer(Modifier.height(6.dp))
-        PlacePicker(vm, p.home, vm::setHome)
-
-        SectionLabel(stringResource(R.string.city_follow))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-            (Cities + p.follow + p.home).distinct().filter { it != NO_PLACE }.forEach { city ->
-                FilterChip(selected = city in p.follow, onClick = { vm.toggle(Keys.follow, city) }, label = { Text(city) })
-            }
-        }
-        PlacePicker(vm, null) { if (it != NO_PLACE && it !in p.follow) vm.toggle(Keys.follow, it) }
-        SectionLabel(stringResource(R.string.sec_help))
-        Text(stringResource(R.string.global_help), color = muted, style = MaterialTheme.typography.bodyMedium)
-        if (indianPlace(p.home)) {
-            Text(stringResource(R.string.help_text), color = muted, style = MaterialTheme.typography.bodyMedium)
+        SettingsGroup(R.string.settings_places) {
             Spacer(Modifier.height(8.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Button(onClick = {
-                    try {
-                        ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:112")))
-                    } catch (_: android.content.ActivityNotFoundException) {
-                        say(noDialer)
-                    }
-                }) { Text(stringResource(R.string.call_112)) }
-                OutlinedButton(onClick = { openUrl(ctx, "https://rtionline.gov.in") }) { Text(stringResource(R.string.rti_online)) }
-                OutlinedButton(onClick = { openUrl(ctx, "https://cvc.gov.in") }) { Text(stringResource(R.string.cvc)) }
+            Text(stringResource(R.string.home_city))
+            Spacer(Modifier.height(6.dp))
+            PlacePicker(vm, p.home, vm::setHome)
+
+            SectionLabel(stringResource(R.string.city_follow))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                (Cities + p.follow + p.home).distinct().filter { it != NO_PLACE }.forEach { city ->
+                    FilterChip(selected = city in p.follow, onClick = { vm.toggle(Keys.follow, city) }, label = { Text(areaLabel(city)) })
+                }
+            }
+            PlacePicker(vm, null) { if (it != NO_PLACE && it !in p.follow) vm.toggle(Keys.follow, it) }
+        }
+        SettingsGroup(R.string.settings_alias) {
+            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
+                Column(Modifier.fillMaxWidth().padding(Space.l)) {
+                    Text(stringResource(R.string.you_alias), style = MaterialTheme.typography.labelLarge, color = muted)
+                    Text(p.alias, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(vertical = Space.xs))
+                    Text(stringResource(R.string.alias_note), style = MaterialTheme.typography.bodySmall, color = muted)
+                    TextButton(onClick = vm::rerollAlias) { Text(stringResource(R.string.new_name)) }
+                }
             }
         }
-        Text(stringResource(R.string.hide_hint), color = muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 12.dp))
-
-        SectionLabel(stringResource(R.string.sec_data))
-        OutlinedButton(enabled = mine.isNotEmpty(), onClick = { confirm = "copy" }) {
-            Text(stringResource(R.string.copy_reports))
+        SettingsGroup(R.string.settings_service) {
+            ConnectionDetails(vm)
+            SectionLabel(stringResource(R.string.updates))
+            Text(stringResource(R.string.update_info, app.jannetra.BuildConfig.VERSION_NAME),
+                style = MaterialTheme.typography.bodyMedium, color = muted)
+            if (app.jannetra.BuildConfig.API_BASE_URL.isNotBlank()) {
+                SwitchRow(stringResource(R.string.auto_update), null, p.autoUpdate) { vm.setFlag(Keys.autoUpdate, it) }
+            }
+            OutlinedButton(onClick = vm.updater::check, modifier = Modifier.padding(top = Space.s)) {
+                Text(stringResource(R.string.check_updates))
+            }
         }
-        TextButton(enabled = !vm.sending.value, onClick = { confirm = "reports" }) { Text(stringResource(R.string.delete_reports), color = MaterialTheme.colorScheme.error) }
-        TextButton(enabled = !vm.sending.value, onClick = { confirm = "account" }) { Text(stringResource(R.string.delete_account), color = MaterialTheme.colorScheme.error) }
+        SettingsGroup(R.string.sec_help) {
+            Text(stringResource(R.string.global_help), color = muted, style = MaterialTheme.typography.bodyMedium)
+            if (indianPlace(p.home)) {
+                Text(stringResource(R.string.help_text), color = muted, style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(8.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Button(onClick = {
+                        try {
+                            ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:112")))
+                        } catch (_: android.content.ActivityNotFoundException) {
+                            say(noDialer)
+                        }
+                    }) { Text(stringResource(R.string.call_112)) }
+                    OutlinedButton(onClick = { openUrl(ctx, "https://rtionline.gov.in") }) { Text(stringResource(R.string.rti_online)) }
+                    OutlinedButton(onClick = { openUrl(ctx, "https://cvc.gov.in") }) { Text(stringResource(R.string.cvc)) }
+                }
+            }
+            Text(stringResource(R.string.hide_hint), color = muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 12.dp))
+        }
+        SettingsGroup(R.string.sec_data) {
+            OutlinedButton(enabled = mine.isNotEmpty(), onClick = { confirm = "copy" }) {
+                Text(stringResource(R.string.copy_reports))
+            }
+            TextButton(enabled = !vm.sending.value, onClick = { confirm = "reports" }) { Text(stringResource(R.string.delete_reports), color = MaterialTheme.colorScheme.error) }
+            TextButton(enabled = !vm.sending.value, onClick = { confirm = "account" }) { Text(stringResource(R.string.delete_account), color = MaterialTheme.colorScheme.error) }
+        }
         Spacer(Modifier.height(24.dp))
     }
 
@@ -163,22 +177,37 @@ fun YouScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit, say: (Stri
 }
 
 @Composable
-private fun SwitchRow(title: String, sub: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
+private fun SettingsGroup(title: Int, content: @Composable ColumnScope.() -> Unit) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    Row(Modifier.fillMaxWidth().clickable(role = Role.Button,
+        onClickLabel = stringResource(if (expanded) R.string.show_less else R.string.show_more)) {
+        expanded = !expanded
+    }.heightIn(min = 60.dp).padding(vertical = Space.s), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(title), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        Icon(if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null)
+    }
+    if (expanded) Column(Modifier.fillMaxWidth().padding(bottom = Space.l), content = content)
+}
+
+@Composable
+internal fun SwitchRow(title: String, sub: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = onChange)
+        .heightIn(min = 56.dp).padding(vertical = Space.s), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = Space.m)) {
             Text(title)
             if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Switch(checked = checked, onCheckedChange = onChange)
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun TrackingSheet(vm: AppViewModel, number: Long, close: () -> Unit) {
+internal fun TrackingSheet(vm: AppViewModel, number: Long?, close: () -> Unit) {
     ModalBottomSheet(onDismissRequest = close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().imePadding().padding(horizontal = Space.l)) {
-            History(vm, "#$number")
+            History(vm, number?.let { "#$it" }.orEmpty())
             OutlinedButton(onClick = close, modifier = Modifier.fillMaxWidth().padding(vertical = Space.m)) {
                 Text(stringResource(R.string.done))
             }
@@ -218,7 +247,7 @@ private fun History(vm: AppViewModel, initialQuery: String = "") {
         else -> R.string.history_note
     }
     Text(stringResource(hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    val matches = items.orEmpty().findReports(query, selected)
+    val matches = items.orEmpty().findReports(query, selected, searchLabels(LocalContext.current.resources))
     if (!items.isNullOrEmpty()) {
         OutlinedTextField(
             value = query, onValueChange = { query = it.take(80) },
@@ -248,7 +277,7 @@ private fun History(vm: AppViewModel, initialQuery: String = "") {
     matches.take(limit).forEach { row ->
         Row(Modifier.fillMaxWidth().padding(vertical = Space.s), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("#${row.id}  ·  ${row.city} / ${row.category}", style = MaterialTheme.typography.titleMedium)
+                Text("#${row.id}  ·  ${areaLabel(row.city)} · ${optionLabel(row.category)}", style = MaterialTheme.typography.titleMedium)
                 Text(when (row.visibility) {
                     Visibility.Public -> stringResource(R.string.published, Status.entries[row.status.coerceIn(0, 3)].label())
                     Visibility.Pending -> stringResource(if (row.appeal == 1) R.string.appeal_pending else R.string.private_review)

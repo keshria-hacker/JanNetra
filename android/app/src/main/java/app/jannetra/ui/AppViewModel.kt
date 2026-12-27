@@ -89,6 +89,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // A synchronous first refresh (for example, with sample data) can finish inside init.
+    val loadingMore = MutableStateFlow(false)
+    val pageIssue = MutableStateFlow<RequestIssue?>(null)
     val sync = repo.sync
     val sessionExpired = repo.sessionExpired
     val endingSession = MutableStateFlow(false)
@@ -105,7 +108,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val events = MutableSharedFlow<Int>(extraBufferCapacity = 4)
 
     val feed: StateFlow<List<Report>> = combine(repo.reports, filter, prefs) { list, f, p ->
-        f.select(list, p?.follow.orEmpty(), p?.saved.orEmpty())
+        f.select(list, p?.follow.orEmpty(), p?.saved.orEmpty(), searchLabels(app.resources))
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     // No report text in DataStore or the activity saved-state bundle.
@@ -113,14 +116,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val photoHash = mutableStateOf<String?>(null)
     val freshAlias = mutableStateOf(true)
     val allowComments = mutableStateOf(false)
-    val draftCategory = mutableStateOf(Categories.first())
+    val draftCategory = mutableStateOf("")
     val draftCity = mutableStateOf<String?>(null)
-    val draftWhen = mutableStateOf(WhenOptions.first())
+    val draftWhen = mutableStateOf("")
     val draftBody = mutableStateOf("")
     val draftOffice = mutableStateOf("")
     val draftCurrency = mutableStateOf<String?>(null)
     val draftAmount = mutableStateOf("")
     val sending = mutableStateOf(false)
+
+    internal val draftStage = mutableStateOf(ReportStage.Story)
+    internal val hasDraft: Boolean
+        get() = draftBody.value.isNotBlank() || draftCategory.value.isNotBlank() ||
+            draftWhen.value.isNotBlank() || draftCity.value != null || draftOffice.value.isNotBlank() ||
+            draftAmount.value.isNotBlank() || photoPath.value != null
 
     fun discardDraft() {
         clearDraft()
@@ -128,9 +137,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun clearDraft() {
-        draftCategory.value = Categories.first()
+        draftStage.value = ReportStage.Story
+        draftCategory.value = ""
         draftCity.value = null
-        draftWhen.value = WhenOptions.first()
+        draftWhen.value = ""
         draftBody.value = ""
         draftOffice.value = ""
         draftCurrency.value = null
@@ -194,9 +204,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
-
-    val loadingMore = MutableStateFlow(false)
-    val pageIssue = MutableStateFlow<RequestIssue?>(null)
 
     fun loadMore() {
         if (!hasMore.value || sync.value.refreshing || !loadingMore.compareAndSet(false, true)) return
