@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/banner.svg" width="100%" alt="जननेत्र: भ्रष्टाचार के ख़िलाफ़ आवाज़ उठाएँ। नाम, ईमेल या फ़ोन नंबर की ज़रूरत नहीं है।">
+</p>
+
 # JanNetra
 
 JanNetra is an independent, open-source Android app for reporting suspected corruption. You can send a report and track its review without giving your name, phone number or email.
