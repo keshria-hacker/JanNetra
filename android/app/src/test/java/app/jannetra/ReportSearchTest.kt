@@ -16,6 +16,14 @@ class ReportSearchTest {
     private val rows = listOf(first, second)
     private fun results(f: FeedFilter) = f.select(rows, setOf("Delhi"), setOf("12"))
 
+    @Test fun localizedLabelsMatchWithoutChangingServerValues() {
+        val label = { value: String -> if (value == "Hospital") "अस्पताल" else value }
+        val query = FeedFilter(query = "अस्पताल Delhi")
+        assertEquals(listOf(first), query.select(rows, emptySet(), emptySet(), label))
+        val own = Submission(12, "Delhi", "Hospital", 0, 1, 0)
+        assertEquals(listOf(own), listOf(own).findReports(query.query, null, label))
+    }
+
     @Test fun numberIsExactWithHash() {
         assertEquals(listOf(second), results(FeedFilter(query = " #123 ")))
         assertEquals(listOf(first), results(FeedFilter(query = "#१२")))

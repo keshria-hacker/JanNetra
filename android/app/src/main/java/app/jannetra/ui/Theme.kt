@@ -22,21 +22,31 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 
 private val Light = lightColorScheme(
-    primary = Color(0xFFAE371D), onPrimary = Color.White,
+    secondary = Color(0xFF20564C), onSecondary = Color.White,
+    secondaryContainer = Color(0xFFD8EAE2), onSecondaryContainer = Color(0xFF143D34),
+    tertiaryContainer = Color(0xFFF7EBD5), onTertiaryContainer = Color(0xFF694218),
+    surfaceContainerLow = Color(0xFFF7F6F0), surfaceContainer = Color(0xFFF3F2EC),
+    surfaceContainerHigh = Color(0xFFF6F5EF), surfaceContainerHighest = Color(0xFFE6ECE6),
+    primary = Color(0xFFAC3C1E), onPrimary = Color.White,
     primaryContainer = Color(0xFFF8E4D9), onPrimaryContainer = Color(0xFF532319),
-    background = Color(0xFFFAF8EF), onBackground = Color(0xFF18231F),
+    background = Color(0xFFF9F8F3), onBackground = Color(0xFF18231F),
     surface = Color.White, onSurface = Color(0xFF18231F),
     surfaceVariant = Color(0xFFEEEDE4), onSurfaceVariant = Color(0xFF52635B),
-    outline = Color(0xFF8A9089), outlineVariant = Color(0xFFDADBD1),
+    outline = Color(0xFF737E77), outlineVariant = Color(0xFFDADBD1),
     error = Color(0xFFB4391C), onError = Color.White,
     errorContainer = Color(0xFFFCE4DD), onErrorContainer = Color(0xFF5A1A0A),
 )
 
 private val Dark = darkColorScheme(
+    secondary = Color(0xFF93D8C7), onSecondary = Color(0xFF103029),
+    secondaryContainer = Color(0xFF224940), onSecondaryContainer = Color(0xFFD4F6E9),
+    tertiaryContainer = Color(0xFF393024), onTertiaryContainer = Color(0xFFFFDEA8),
+    surfaceContainerLow = Color(0xFF17231D), surfaceContainer = Color(0xFF1D2B24),
+    surfaceContainerHigh = Color(0xFF24332B), surfaceContainerHighest = Color(0xFF34423B),
     primary = Color(0xFFFF977E), onPrimary = Color(0xFF381408),
     primaryContainer = Color(0xFF4D251A), onPrimaryContainer = Color(0xFFFFDDCE),
-    background = Color(0xFF101916), onBackground = Color(0xFFFAF8EF),
-    surface = Color(0xFF19251F), onSurface = Color(0xFFFAF8EF),
+    background = Color(0xFF101916), onBackground = Color(0xFFF9F8F3),
+    surface = Color(0xFF19251F), onSurface = Color(0xFFF9F8F3),
     surfaceVariant = Color(0xFF29352E), onSurfaceVariant = Color(0xFFBFCCC6),
     outline = Color(0xFF7F9085), outlineVariant = Color(0xFF37463D),
     error = Color(0xFFF07A5C), onError = Color(0xFF2A0D05),
@@ -55,6 +65,7 @@ object Space {
 // These are created once. Building them inside JanTheme made every screen redraw on each settings change.
 private val AppTypography = Typography().let { t ->
     t.copy(
+        headlineLarge = t.headlineLarge.copy(fontSize = 34.sp, lineHeight = 39.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp),
         headlineMedium = t.headlineMedium.copy(fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp),
         titleLarge = t.titleLarge.copy(fontSize = 21.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.2).sp),
         titleMedium = t.titleMedium.copy(fontSize = 17.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),

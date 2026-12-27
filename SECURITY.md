@@ -1,6 +1,6 @@
 # Security and privacy during testing
 
-JanNetra 0.5.0 is a development build. The public test service is unsuitable for real accusations, confidential documents or emergencies. There is no guaranteed response time or supported production release.
+JanNetra Android 0.6.0 and server 0.5.0 are under development. The public test service is unsuitable for real accusations, confidential documents or emergencies. There is no guaranteed response time or supported production release.
 
 ## If you find a security issue
 

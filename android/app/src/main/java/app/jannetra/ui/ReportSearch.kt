@@ -28,7 +28,8 @@ data class FeedFilter(
 ) {
     val count get() = listOf(top, type != null, status != null, savedOnly, photosOnly).count { it }
 
-    fun select(rows: List<Report>, follow: Set<String>, saved: Set<String>): List<Report> {
+    fun select(rows: List<Report>, follow: Set<String>, saved: Set<String>,
+               label: (String) -> String = { it }): List<Report> {
         val search = ReportQuery(query)
         val hits = rows.filter { r ->
             val cityOk = when (city) {
@@ -38,7 +39,8 @@ data class FeedFilter(
             }
             cityOk && (type == null || type == r.category) && (status == null || status == r.status) &&
                 (!photosOnly || r.hasPhoto) && (!savedOnly || r.id.toString() in saved) &&
-                search.matches(r.id, r.city, r.category, r.title, r.body, r.office.orEmpty())
+                (query.isBlank() || search.matches(r.id, r.city, r.category, r.title, r.body, r.office.orEmpty(),
+                    label(r.city), label(r.category)))
         }
         return if (top) hits.sortedByDescending { it.confirmations } else hits
     }
@@ -52,9 +54,11 @@ internal val Submission.visibility get() = when {
     else -> Visibility.Hidden
 }
 
-internal fun List<Submission>.findReports(query: String, visibility: Visibility?): List<Submission> {
+internal fun List<Submission>.findReports(query: String, visibility: Visibility?,
+                                          label: (String) -> String = { it }): List<Submission> {
     val search = ReportQuery(query)
-    return filter { (visibility == null || visibility == it.visibility) && search.matches(it.id, it.city, it.category) }
+    return filter { (visibility == null || visibility == it.visibility) &&
+        (query.isBlank() || search.matches(it.id, it.city, it.category, label(it.city), label(it.category))) }
 }
 
 // Legacy alerts carry only text. A reference is a local filter, never authorization to fetch a report.

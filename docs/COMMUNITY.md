@@ -1,6 +1,6 @@
 # Moderation and public launch requirements
 
-**Decision for 0.5.0 — test with fictional reports only.** The intended audience is the public. A public launch still requires the safeguards below. This assessment uses the project owner's audience choice, repository behavior and published product documentation. It does not include interviews or a field trial.
+**Decision for Android 0.6.0 and server 0.5.0 — test with fictional reports only.** The intended audience is the public. A public launch still requires the safeguards below. This assessment uses the project owner's audience choice, repository behavior and published product documentation. It does not include interviews or a field trial.
 
 ## Moderator walkthrough
 
@@ -34,7 +34,7 @@ Area selection supports 249 countries and territories. The interface supports En
 | Person | Real-world need | Test and current scope |
 | --- | --- | --- |
 | Reporter | Understand who will see a submission | In an isolated production-mode test and on an authorized test service, submit a sample with a photo. A second account must see neither the report nor the image before publication. A moderator can see both. |
-| Reporter | Understand a hidden decision | Choose a private reason in the panel. Refresh **You → My reports** on Android 0.5.0. Only the owner sees that reason in the app. Public reports exclude review metadata. |
+| Reporter | Understand a hidden decision | Choose a private reason in the panel. Refresh **You → My reports** on Android 0.6.0. Only the owner sees that reason in the app. Public reports exclude review metadata. |
 | Reporter | Challenge a decision without sharing new information | Confirm **Request another review**. The app sends the report revision. The request stays private, appears once in the queue and survives a database restart. No email, identity document or extra narrative is needed. |
 | Reviewer | Avoid accidental publication | Open **Second reviews**. Saving details leaves the request pending. A visibility decision ends it. The panel requires a reason to keep it hidden and a current revision. A stale edit must prompt a refresh. |
 | Reader | Find related reports without unnecessary exposure | Search loaded pages by area, category, office or number. Verify private reports never appear in public results or counts. The mobile search terms stay local. |
@@ -42,9 +42,15 @@ Area selection supports 249 countries and territories. The interface supports En
 
 The Android history window covers the latest 50 submissions. Each report gets one second-review request. Changing its visibility later does not reset this limit. The shared-key panel cannot guarantee a different reviewer. Moderators should check the dedicated queue because its ordering follows report IDs, not request age.
 
-### Additional 0.5.0 checks
+### Android 0.6.0 checks
 
-- Skip area selection on a fresh install. Check that Delhi is not selected automatically. Search for France by name and `FR`, enter `EUR 250` through the amount and currency fields, then switch areas. Confirm the previous amount cannot silently change currency.
+- Try the journey in English and Hindi with TalkBack, a large system font, a small phone and a tablet. Check each step with the keyboard visible. Use Guide to find report history.
+- Try continuing without a topic, time or enough text. Leave and resume a draft. Edit a reviewed draft and check that the privacy confirmation resets. Sending must stay unavailable if an attached photo fails to load.
+- Test compact Feed, open a report and compare its status with the moderator panel. Verify that the number and current status match. Try a Hindi topic search and follow an Explore row into Feed.
+
+### Area, currency and tracking checks
+
+- Skip area selection on a fresh install. Check that Delhi is not selected automatically. Search for France by name and `FR`, tap **Include an amount** and enter `EUR 250` through the amount and currency fields, then switch areas. Confirm the previous amount cannot silently change currency.
 - Publish the fictional example and compare the moderator amount with the public feed. Check that an older client omits the foreign amount. Try an unavailable catalog and confirm the original choices remain usable.
 - Check that a numbered alert opens the correct report, read status survives restart and a withdrawn bookmark can be removed. Repeat with large text in English and Hindi.
 

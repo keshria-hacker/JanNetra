@@ -21,9 +21,10 @@ internal fun PlacePicker(vm: AppViewModel, place: String?, choose: (String) -> U
     val catalog by vm.places.collectAsStateWithLifecycle()
     val locale = LocalConfiguration.current.locales[0]
     val withheld = stringResource(R.string.no_place)
-    OutlinedButton(onClick = { open = true; vm.loadPlaces() }, modifier = Modifier.fillMaxWidth()) {
+    val openPicker = { open = true; vm.loadPlaces() }
+    if (place == null) FilterChip(false, openPicker, { Text(stringResource(R.string.choose_place)) })
+    else OutlinedButton(onClick = openPicker, modifier = Modifier.fillMaxWidth()) {
         Text(when (place) {
-            null -> stringResource(R.string.choose_place)
             NO_PLACE -> withheld
             else -> localRegion(place, locale)
         })
