@@ -5,10 +5,17 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.speech.RecognizerIntent
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,9 +28,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
+import coil3.request.CachePolicy
+import coil3.request.ImageRequest
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.jannetra.R
 import app.jannetra.data.*
 import kotlinx.coroutines.Dispatchers
@@ -34,31 +46,39 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/**
- * Typing speed matters here. The text lives in a MutableState that only the small composables below read,
- * so each keystroke redraws the text box and the counter, not the whole form.
- */
-@OptIn(FlowPreview::class)
+@OptIn(FlowPreview::class, ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun NewReportScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit, onSent: () -> Unit) {
+fun NewReportScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    val category = rememberSaveable { mutableStateOf(Categories[0]) }
-    val city = rememberSaveable { mutableStateOf(p.home) }
-    val whenText = rememberSaveable { mutableStateOf(WhenOptions[0]) }
+    val category = vm.draftCategory
+    val city = remember(p.home) { derivedStateOf { vm.draftCity.value ?: p.home } }
+    // Keep an in-progress report tied to the original city if home changes in Settings.
+    LaunchedEffect(p.home) {
+        snapshotFlow { vm.draftBody.value.isNotBlank() || vm.draftOffice.value.isNotBlank() ||
+            vm.draftAmount.value.isNotBlank() || vm.photoPath.value != null }.collect { started ->
+            if (started && vm.draftCity.value == null) vm.draftCity.value = p.home
+        }
+    }
+    val whenText = vm.draftWhen
     val body = vm.draftBody
     val office = vm.draftOffice
     val amount = vm.draftAmount
-    val freshAlias = rememberSaveable { mutableStateOf(true) }
-    val allowComments = rememberSaveable { mutableStateOf(false) }
-    val photoPath = rememberSaveable { mutableStateOf<String?>(null) }
-    val photoHash = rememberSaveable { mutableStateOf<String?>(null) }
+    val freshAlias = vm.freshAlias
+    val allowComments = vm.allowComments
+    val photoPath = vm.photoPath
+    val photoHash = vm.photoHash
+    val issue by vm.submissionIssue.collectAsStateWithLifecycle()
     var busy by remember { mutableStateOf(false) }
     val sending by vm.sending
     var photoError by remember { mutableStateOf(false) }
-    var tooShort by remember { mutableStateOf(false) }
+    var validation by remember { mutableStateOf<Int?>(null) }
+    var askVoice by remember { mutableStateOf(false) }
     var voiceMissing by remember { mutableStateOf(false) }
-    var showSafe by rememberSaveable { mutableStateOf(true) }
+    var stage by vm.draftStage
+    val focus = LocalFocusManager.current
+    var editingPhoto by rememberSaveable { mutableStateOf(false) }
+    var discard by remember { mutableStateOf(false) }
 
     fun removePhoto() {
         val previous = photoPath.value
@@ -87,6 +107,17 @@ fun NewReportScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit, onSe
         }
     }
 
+    issue?.let { problem ->
+        AlertDialog(
+            onDismissRequest = { vm.submissionIssue.value = null },
+            title = { Text(stringResource(R.string.unconfirmed)) },
+            text = { Text(problem.explanation() + "\n\n" + stringResource(R.string.unsent_draft)) },
+            confirmButton = {
+                TextButton(onClick = { vm.submissionIssue.value = null }) { Text(stringResource(R.string.edit_draft)) }
+            }
+        )
+    }
+
     if (sending) {
         Column(Modifier.fillMaxSize().padding(Space.l)) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -94,117 +125,248 @@ fun NewReportScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit, onSe
         }
         return
     }
+    val catalog by vm.places.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { vm.loadPlaces() }
+    val codes = catalog?.currencies.orEmpty()
+    val currency = vm.draftCurrency.value ?: remember(city.value, codes) { suggestedCurrency(city.value, codes) }
+    val international = city.value == NO_PLACE || regionCode(city.value) != null
+    val formattedAmount = amountForReport(city.value, amount.value, currency)
+    val badAmount = formattedAmount == null
+    val scroll = rememberScrollState()
+    fun go(next: ReportStage) {
+        focus.clearFocus()
+        validation = null
+        stage = next
+        scope.launch { scroll.scrollTo(0) }
+    }
+    BackHandler(enabled = stage != ReportStage.Story && !editingPhoto) { go(stage.previous()) }
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding()
-            .padding(horizontal = Space.l, vertical = Space.s)
+        Modifier.fillMaxSize().imePadding().verticalScroll(scroll)
+            .padding(horizontal = Space.l, vertical = Space.m)
     ) {
-        if (showSafe) {
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(start = Space.m),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    stringResource(R.string.safe_note), Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer,
+        StepHeading(stage) { go(stage.previous()) }
+        Spacer(Modifier.height(Space.s))
+        when (stage) {
+            ReportStage.Story -> {
+                Text(stringResource(R.string.safe_note), style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(Space.l))
+                ReportChoice(R.string.field_topic, R.string.select_topic, catalog?.categories ?: Categories,
+                    category.value) { category.value = it; validation = null }
+                Spacer(Modifier.height(Space.s))
+                ReportChoice(R.string.field_time, R.string.select_time, catalog?.whenOptions ?: WhenOptions,
+                    whenText.value) { whenText.value = it; validation = null }
+                Spacer(Modifier.height(Space.m))
+                BodyField(body, validation == R.string.err_short) { validation = null }
+                ContactTools(body.value) { body.value = it }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { Counter(body) }
+                    TextButton(onClick = { askVoice = true }) { Text(stringResource(R.string.speak)) }
+                }
+                if (askVoice) AlertDialog(
+                    onDismissRequest = { askVoice = false },
+                    title = { Text(stringResource(R.string.speak)) },
+                    text = { Text(stringResource(R.string.voice_notice)) },
+                    dismissButton = { TextButton(onClick = { askVoice = false }) { Text(stringResource(R.string.cancel)) } },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            askVoice = false
+                            voiceMissing = false
+                            try {
+                                vm.awaitingResult = true
+                                speak.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                                    .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM))
+                            } catch (_: ActivityNotFoundException) {
+                                vm.awaitingResult = false
+                                voiceMissing = true
+                            }
+                        }) { Text(stringResource(R.string.voice_start)) }
+                    },
                 )
-                TextButton(onClick = { showSafe = false }) { Text(stringResource(R.string.got_it)) }
+                if (voiceMissing) Hint(stringResource(R.string.voice_missing))
+                DupHint(vm, city, category, body, onOpen)
+                Example()
+                validation?.let {
+                    Text(stringResource(it), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        color = MaterialTheme.colorScheme.error)
+                }
+                Button(onClick = {
+                    validation = storyError(category.value, whenText.value, body.value)
+                    if (validation == null) go(ReportStage.Details)
+                }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                    Text(stringResource(R.string.detail_next))
+                }
             }
-        }
-        Pick(R.string.lbl_kind, Categories, category)
-        Pick(R.string.lbl_where, Cities, city)
-
-        SectionLabel(stringResource(R.string.lbl_what))
-        BodyField(body, tooShort) { tooShort = false }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Counter(body)
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = {
-                try {
-                    vm.awaitingResult = true
-                    speak.launch(
-                        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                            .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-                            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    )
-                } catch (_: ActivityNotFoundException) { voiceMissing = true }
-            }) { Text(stringResource(R.string.speak)) }
-        }
-        if (tooShort) Hint(stringResource(R.string.err_short))
-        if (voiceMissing) Hint(stringResource(R.string.voice_missing))
-        DupHint(vm, city, category, body, onOpen)
-
-        SectionLabel(stringResource(R.string.lbl_office))
-        TextFieldBox(office, 80)
-        Pick(R.string.lbl_when, WhenOptions, whenText)
-        SectionLabel(stringResource(R.string.lbl_amount))
-        OutlinedTextField(
-            value = amount.value,
-            onValueChange = { amount.value = it.filter(Char::isDigit).take(9) },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        SectionLabel(stringResource(R.string.lbl_photo))
-        OutlinedButton(
-            onClick = {
-                vm.awaitingResult = true
-                pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-            },
-            enabled = !busy && !sending,
-        ) { Text(if (busy) stringResource(R.string.preparing_photo) else stringResource(R.string.add_photo)) }
-        if (photoPath.value != null) {
-            Text(
-                stringResource(R.string.photo_ready), color = MaterialTheme.colorScheme.primary,
-                style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp),
-            )
-            TextButton(onClick = { removePhoto() }, enabled = !sending && !busy) {
-                Text(stringResource(R.string.remove_photo))
-            }
-        }
-        if (photoError) Hint(stringResource(R.string.photo_failed))
-
-        Row(Modifier.fillMaxWidth().padding(top = Space.l), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.allow_comments), Modifier.weight(1f))
-            Switch(checked = allowComments.value, onCheckedChange = { allowComments.value = it })
-        }
-        SectionLabel(stringResource(R.string.lbl_postas))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (freshAlias.value) stringResource(R.string.fresh_alias) else p.alias, Modifier.weight(1f))
-            Switch(checked = freshAlias.value, onCheckedChange = { freshAlias.value = it })
-        }
-        Text(stringResource(R.string.public_note), style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.padding(vertical = Space.m))
-        Button(
-            enabled = !sending && !busy,
-            onClick = {
-                val text = body.value.trim()
-                if (text.length < 20) { tooShort = true; return@Button }
-                vm.create(
-                    NewReport(
-                        alias = p.alias, freshAlias = freshAlias.value, city = city.value, category = category.value, whenText = whenText.value,
-                        body = text, office = office.value.trim(), amount = amount.value,
-                        photoPath = photoPath.value, evidenceHash = photoHash.value, commentsOpen = allowComments.value,
-                    )
-                ) { ok ->
-                    if (ok) {
-                        body.value = ""; office.value = ""; amount.value = ""; photoPath.value = null; photoHash.value = null
-                        freshAlias.value = true
-                        allowComments.value = false
-                        onSent()
+            ReportStage.Details -> {
+                Text(stringResource(R.string.detail_hint), style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                SectionLabel(stringResource(R.string.field_area))
+                var newArea by remember { mutableStateOf<String?>(null) }
+                fun changeArea(selected: String) {
+                    vm.draftCity.value = selected
+                    vm.draftCurrency.value = null
+                    amount.value = ""
+                    newArea = null
+                }
+                PlacePicker(vm, city.value) { selected ->
+                    if (selected != city.value) {
+                        if (amount.value.isEmpty()) changeArea(selected) else newArea = selected
                     }
                 }
-            },
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-        ) { Text(if (sending) stringResource(R.string.sending) else stringResource(R.string.send_report)) }
+                newArea?.let { selected ->
+                    AlertDialog(onDismissRequest = { newArea = null },
+                        title = { Text(stringResource(R.string.change_area)) },
+                        text = { Text(stringResource(R.string.area_change)) },
+                        confirmButton = {
+                            TextButton(onClick = { changeArea(selected) }) { Text(stringResource(R.string.change_area)) }
+                        },
+                        dismissButton = { TextButton(onClick = { newArea = null }) { Text(stringResource(R.string.cancel)) } })
+                }
+                Spacer(Modifier.height(Space.m))
+                TextFieldBox(office, 80)
+                ContactTools(office.value) { office.value = it }
+                Spacer(Modifier.height(Space.l))
+                var addAmount by remember { mutableStateOf(false) }
+                if (!addAmount && amount.value.isBlank()) {
+                    OutlinedButton(onClick = { addAmount = true }) { Text(stringResource(R.string.field_money)) }
+                } else {
+                    if (international) {
+                        CurrencyPicker(codes, currency) { vm.draftCurrency.value = it }
+                        if (catalog == null) TextButton(onClick = vm::loadPlaces) { Text(stringResource(R.string.retry_places)) }
+                    }
+                    OutlinedTextField(
+                        value = amount.value,
+                        onValueChange = { input ->
+                            amount.value = wholeAmount(input) ?: input.take(32)
+                        },
+                        label = { Text(stringResource(if (international) R.string.global_amount else R.string.lbl_amount)) },
+                        isError = badAmount,
+                        enabled = !international || currency != null,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    if (badAmount) Hint(stringResource(R.string.invalid_amount))
+                    if (international && currency == null && catalog != null) Hint(stringResource(R.string.select_currency))
+                }
+                SectionLabel(stringResource(R.string.field_photo))
+                OutlinedButton(
+                    onClick = {
+                        vm.awaitingResult = true
+                        pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    },
+                    enabled = !busy && !sending,
+                ) { Text(if (busy) stringResource(R.string.preparing_photo) else stringResource(R.string.add_photo)) }
+                if (photoPath.value != null) {
+                    Text(
+                        stringResource(R.string.photo_ready), color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp),
+                    )
+                    OutlinedButton(onClick = { editingPhoto = true }, enabled = !busy) {
+                        Text(stringResource(R.string.redact))
+                    }
+                    if (editingPhoto) MaskEditor(File(photoPath.value!!), onCancel = { editingPhoto = false }) { edited ->
+                        removePhoto()
+                        photoPath.value = edited.file.absolutePath
+                        photoHash.value = edited.sha256
+                        editingPhoto = false
+                    }
+                    TextButton(onClick = { removePhoto() }, enabled = !sending && !busy) {
+                        Text(stringResource(R.string.remove_photo))
+                    }
+                }
+                if (photoError) Hint(stringResource(R.string.photo_failed))
+                Spacer(Modifier.height(Space.l))
+                Button(enabled = !busy && !badAmount,
+                    onClick = { go(ReportStage.Review) },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                    Text(stringResource(R.string.review_report))
+                }
+            }
+            ReportStage.Review -> {
+                // Never persist the draft or a privacy confirmation to saved instance state.
+                if (storyError(category.value, whenText.value, body.value) != null || formattedAmount == null) {
+                    LaunchedEffect(Unit) { go(if (badAmount) ReportStage.Details else ReportStage.Story) }
+                    return@Column
+                }
+                val draft = NewReport(
+                    alias = p.alias, freshAlias = freshAlias.value, city = city.value, category = category.value,
+                    whenText = whenText.value, body = body.value.trim(), office = office.value.trim(),
+                    amount = formattedAmount, photoPath = photoPath.value, evidenceHash = photoHash.value,
+                    commentsOpen = allowComments.value,
+                )
+                var checked by remember(draft) { mutableStateOf(false) }
+                var previewReady by remember(draft.photoPath) { mutableStateOf(draft.photoPath == null) }
+                var previewFailed by remember(draft.photoPath) { mutableStateOf(false) }
+                Surface(color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.large) {
+                    Column(Modifier.fillMaxWidth().padding(Space.l), verticalArrangement = Arrangement.spacedBy(Space.m)) {
+                        Text(listOf(areaLabel(draft.city), optionLabel(draft.category), optionLabel(draft.whenText)).joinToString("  ·  "),
+                            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        Text(draft.body)
+                        if (draft.office.isNotBlank()) Text(stringResource(R.string.office_is, draft.office))
+                        if (draft.amount.isNotBlank()) Text(stringResource(R.string.amount_asked, displayAmount(draft.amount)))
+                        draft.photoPath?.let {
+                            val request = remember(it) {
+                                ImageRequest.Builder(ctx).data(File(it)).memoryCachePolicy(CachePolicy.DISABLED)
+                                    .diskCachePolicy(CachePolicy.DISABLED).build()
+                            }
+                            AsyncImage(model = request, contentDescription = stringResource(R.string.lbl_photo),
+                                onSuccess = { previewReady = true },
+                                onError = { previewReady = false; previewFailed = true },
+                                contentScale = ContentScale.Fit, modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp))
+                        }
+                        HorizontalDivider()
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                            TextButton(onClick = { go(ReportStage.Story) }) {
+                                Text(stringResource(R.string.review_edit_story))
+                            }
+                            TextButton(onClick = { go(ReportStage.Details) }) {
+                                Text(stringResource(R.string.review_edit_details))
+                            }
+                        }
+                    }
+                }
+                SectionLabel(stringResource(R.string.check_choices))
+                SwitchRow(stringResource(R.string.fresh_alias), if (freshAlias.value)
+                    stringResource(R.string.privacy_alias) else p.alias, freshAlias.value) { freshAlias.value = it }
+                SwitchRow(stringResource(R.string.allow_comments), stringResource(R.string.privacy_comments),
+                    allowComments.value) { allowComments.value = it }
+                HorizontalDivider(Modifier.padding(vertical = Space.l))
+                if (PrivacyCheck.containsContact(draft.body) || PrivacyCheck.containsContact(draft.office)) {
+                    Text(stringResource(R.string.possible_contact), color = MaterialTheme.colorScheme.error)
+                }
+                if (previewFailed) Hint(stringResource(R.string.photo_failed))
+                Text(stringResource(R.string.review_visibility), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.review_private), style = MaterialTheme.typography.bodyMedium)
+                Row(Modifier.fillMaxWidth().toggleable(checked, enabled = previewReady, role = Role.Checkbox,
+                    onValueChange = { checked = it }).heightIn(min = 48.dp).padding(vertical = Space.s),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked, onCheckedChange = null, enabled = previewReady)
+                    Text(stringResource(R.string.review_checked), Modifier.weight(1f).padding(start = Space.m))
+                }
+                Button(enabled = checked && previewReady, onClick = {
+                    vm.create(draft)
+                }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(R.string.send_report)) }
+            }
+        }
+        if (vm.hasDraft) TextButton(onClick = { discard = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.discard_draft))
+        }
+        if (discard) AlertDialog(
+            onDismissRequest = { discard = false },
+            title = { Text(stringResource(R.string.discard_draft)) },
+            text = { Text(stringResource(R.string.discard_note)) },
+            confirmButton = { TextButton(onClick = {
+                vm.discardDraft()
+                go(ReportStage.Story)
+                discard = false
+            }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(onClick = { discard = false }) { Text(stringResource(R.string.cancel)) } },
+        )
         Spacer(Modifier.height(Space.xl))
     }
-}
-
-@Composable
-private fun Pick(label: Int, options: List<String>, state: MutableState<String>) {
-    SectionLabel(stringResource(label))
-    ChipGroup(options, state.value) { state.value = it }
 }
 
 @Composable
@@ -212,6 +374,7 @@ private fun BodyField(body: MutableState<String>, error: Boolean, onEdit: () -> 
     OutlinedTextField(
         value = body.value,
         onValueChange = { if (it.length <= 500) { body.value = it; onEdit() } },
+        label = { Text(stringResource(R.string.lbl_what)) },
         placeholder = { Text(stringResource(R.string.hint_what)) },
         isError = error,
         minLines = 4,
@@ -222,6 +385,7 @@ private fun BodyField(body: MutableState<String>, error: Boolean, onEdit: () -> 
 @Composable
 private fun TextFieldBox(state: MutableState<String>, max: Int) {
     OutlinedTextField(
+        label = { Text(stringResource(R.string.lbl_office)) },
         value = state.value, onValueChange = { state.value = it.take(max) },
         singleLine = true, modifier = Modifier.fillMaxWidth(),
     )
@@ -229,7 +393,12 @@ private fun TextFieldBox(state: MutableState<String>, max: Int) {
 
 @Composable
 private fun Counter(body: MutableState<String>) {
-    Text("${body.value.length} / 500", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val remaining = (20 - body.value.trim().length).coerceAtLeast(0)
+    Column {
+        Text("${body.value.length} / 500", style = MaterialTheme.typography.labelSmall)
+        Text(if (remaining == 0) stringResource(R.string.draft_ready) else stringResource(R.string.draft_minimum, remaining),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 
 @Composable
@@ -238,7 +407,7 @@ private fun Hint(text: String) {
 }
 
 /** Looks for a similar report 400 ms after the person stops typing, off the main thread. */
-@OptIn(FlowPreview::class)
+@OptIn(FlowPreview::class, ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun DupHint(
     vm: AppViewModel, city: State<String>, category: State<String>, body: State<String>, onOpen: (Long) -> Unit,
@@ -257,5 +426,24 @@ private fun DupHint(
     ) {
         Text(stringResource(R.string.similar_found, d.title), style = MaterialTheme.typography.bodySmall)
         TextButton(onClick = { onOpen(d.id) }) { Text(stringResource(R.string.open_it)) }
+    }
+}
+
+/** Only the current editor holds the original. Edits or leaving the screen discard undo. */
+@Composable
+internal fun ContactTools(text: String, update: (String) -> Unit) {
+    var original by remember { mutableStateOf<String?>(null) }
+    val canUndo = original?.let { PrivacyCheck.maskContact(it) == text } == true
+    LaunchedEffect(text) { if (!canUndo) original = null }
+    if (canUndo) {
+        TextButton(onClick = { original?.let(update); original = null }) {
+            Text(stringResource(R.string.undo_text_mask))
+        }
+    } else if (remember(text) { PrivacyCheck.containsContact(text) }) {
+        Text(stringResource(R.string.possible_contact), color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodySmall)
+        TextButton(onClick = { original = text; update(PrivacyCheck.maskContact(text)) }) {
+            Text(stringResource(R.string.mask_contact))
+        }
     }
 }

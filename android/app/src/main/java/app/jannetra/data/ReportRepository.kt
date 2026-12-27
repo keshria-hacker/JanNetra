@@ -11,13 +11,23 @@ import kotlinx.coroutines.flow.update
  */
 interface ReportRepository {
     val reports: StateFlow<List<Report>>
-    val alerts: StateFlow<List<String>>
-    val loading: StateFlow<Boolean>
-    val offline: StateFlow<Boolean>
+    val alerts: StateFlow<List<InboxItem>>
+    val sync: StateFlow<SyncStatus>
+    val sessionExpired: StateFlow<Boolean>
+    suspend fun abandonExpiredSession(): Boolean
+    suspend fun retrySession()
+    val hasMore: StateFlow<Boolean>
+    suspend fun history(): List<Submission>?
+    suspend fun appeal(row: Submission): Boolean = false
+    suspend fun withdraw(id: Long): Boolean
+    suspend fun stats(): PublicStats?
     suspend fun refresh()
-    suspend fun loadMore()
+    suspend fun loadReport(id: Long): RequestIssue? =
+        if (reports.value.any { it.id == id }) null else RequestIssue.Unavailable
+    suspend fun loadMore(): RequestIssue?
     suspend fun loadComments(id: Long)
-    suspend fun create(n: NewReport): Boolean
+    fun forgetRetry() {}
+    suspend fun create(n: NewReport): SubmissionResult
     suspend fun confirm(id: Long): Boolean
     suspend fun comment(id: Long, text: String, alias: String): Boolean
     suspend fun flag(id: Long): Boolean
@@ -32,22 +42,33 @@ interface ReportRepository {
 class FakeReportRepository : ReportRepository {
     private val state = MutableStateFlow(seed())
     override val reports: StateFlow<List<Report>> = state.asStateFlow()
-    override val alerts: StateFlow<List<String>> = MutableStateFlow(
-        listOf(
-            "Your report about the RTO clerk in Bhopal was sent to the authority.",
-            "61 people confirmed your report.",
-        )
+    override val alerts: StateFlow<List<InboxItem>> = MutableStateFlow(
+        inboxItems(listOf(
+            Notice("Your report about the RTO clerk in Bhopal was sent to the authority."),
+            Notice("61 people confirmed your report."),
+        ))
     )
-    override val loading: StateFlow<Boolean> = MutableStateFlow(false)
-    override val offline: StateFlow<Boolean> = MutableStateFlow(false)
+    override val sync = MutableStateFlow(SyncStatus())
+    override val sessionExpired = MutableStateFlow(false)
+    override suspend fun abandonExpiredSession() = false
+    override suspend fun retrySession() {}
 
     override suspend fun refresh() {}
-    override suspend fun loadMore() {}
+    override val hasMore = MutableStateFlow(false)
+    override suspend fun history() = state.value.filter { it.mine }.map {
+        Submission(it.id, it.city, it.category, it.status.ordinal, 0, 1)
+    }
+    override suspend fun withdraw(id: Long): Boolean {
+        state.update { rows -> rows.filterNot { it.mine && it.id == id } }
+        return true
+    }
+    override suspend fun stats(): PublicStats? = null
+    override suspend fun loadMore(): RequestIssue? = null
     override suspend fun loadComments(id: Long) {}
     override suspend fun alias(): String? = null
     override suspend fun newAlias(): String? = null
 
-    override suspend fun create(n: NewReport): Boolean {
+    override suspend fun create(n: NewReport): SubmissionResult {
         val r = Report(
             id = System.currentTimeMillis(),
             alias = if (n.freshAlias) Alias.create() else n.alias, city = n.city, category = n.category, whenText = n.whenText,
@@ -59,7 +80,7 @@ class FakeReportRepository : ReportRepository {
             evidenceHash = n.evidenceHash, createdAt = System.currentTimeMillis(),
         )
         state.update { listOf(r) + it }
-        return true
+        return SubmissionResult.Received(r.id)
     }
 
     override suspend fun confirm(id: Long): Boolean {

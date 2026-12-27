@@ -1,167 +1,254 @@
-'use strict';
-// Clear keys left by the previous panel, including in tabs opened before the upgrade.
-try { sessionStorage.removeItem('jnKey'); } catch { /* Storage can be disabled. */ }
-const $ = id => document.getElementById(id);
-const statuses = ['In review', 'Verified', 'Sent to authority', 'Action taken'];
-let key = '', cursor = '', timer, session = new AbortController();
-const photos = new Set();
+import { $, active, connect, request } from './session.js';
+import { clearReview, element, review, state } from './review.js';
 
-function clearQueue() {
-  session.abort();
-  session = new AbortController();
-  for (const url of photos) URL.revokeObjectURL(url);
-  photos.clear();
-  cursor = '';
-  $('more').hidden = true;
-  $('list').replaceChildren();
+// Remove credentials left by legacy versions. The desk never persists a session.
+try { sessionStorage.removeItem('jnKey'); } catch { /* Storage may be disabled. */ }
+const compact = matchMedia('(max-width: 800px)');
+let rows = [], selected, cursor, busy = false;
+let filter = { show: 'todo', id: '' };
+let generation = 0, countRequest = 0;
+const views = [['todo', 'Needs review'], ['appeals', 'Second reviews'], ['flagged', 'Flagged'], ['visible', 'Published']];
+
+function message(text = '') {
+  $('message').textContent = text;
 }
 
-function lock(message = 'Panel locked.') {
-  clearTimeout(timer);
-  clearQueue();
-  key = $('key').value = '';
-  $('tools').hidden = $('lock').hidden = true;
-  $('login').hidden = false;
-  $('message').textContent = message;
+function wait(value) {
+  busy = value;
+  for (const id of ['tools', 'work']) {
+    $(id).inert = value;
+    $(id).setAttribute('aria-busy', String(value));
+  }
 }
 
-function touch() {
-  clearTimeout(timer);
-  if (key) timer = setTimeout(() => lock(), 600000);
+function reset() {
+  generation++;
+  for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
+  wait(false);
+  clearReview();
+  selected = cursor = undefined;
+  rows = [];
+  filter = { show: 'todo', id: '' };
+  $('show').value = 'todo';
+  $('number').value = '';
+  $('tools').hidden = $('lock').hidden = $('healthButton').hidden = $('work').hidden = true;
+  $('welcome').hidden = false;
+  $('work').classList.remove('reading');
+  $('more').hidden = $('clear').hidden = true;
+  for (const id of ['list', 'checks', 'health', 'counts', 'updated', 'message', 'total', 'viewTitle']) {
+    $(id).replaceChildren();
+  }
+  $('healthButton').removeAttribute('data-ok');
+  $('healthButton').querySelector('span').textContent = 'Server checks';
 }
-for (const event of ['pointerdown', 'keydown', 'scroll']) window.addEventListener(event, touch);
-window.addEventListener('pagehide', () => lock());
-$('lock').onclick = () => lock();
 
-async function request(path, body, photo = false) {
-  const { signal } = session;
+async function health() {
+  if (!active() || document.hidden || $('desk').hidden) return;
   try {
-    const response = await fetch(path, {
-      signal, redirect: 'error', cache: 'no-store', credentials: 'omit',
-      method: body ? 'POST' : 'GET', body: JSON.stringify(body),
-      headers: { 'x-admin-key': key, ...(body && { 'content-type': 'application/json' }) },
-    });
-    if (signal.aborted) return;
-    if (response.status === 409) {
-      $('message').textContent = 'This decision conflicts with the current report. Refresh before continuing.';
-      return;
-    }
-    if (response.status === 403) return lock('Access denied. Check the admin key.');
-    if (!response.ok) {
-      $('message').textContent = response.status === 429 ? 'Too many requests. Try again in a minute.'
-        : 'Request failed. Refresh the queue and check the report status.';
-      return;
-    }
-    const result = await (photo ? response.blob() : response.json());
-    if (!signal.aborted) return result;
+    const h = await request('/admin/health');
+    if (!h) return;
+    const d = h.deployment;
+    $('healthButton').dataset.ok = h.ok;
+    $('healthButton').querySelector('span').textContent = h.ok ? 'Connected' : 'Check server';
+    const status = ok => ok ? 'connected' : 'unavailable';
+    $('health').textContent = [h.databaseType + ' ' + status(h.database),
+      h.photoStorage + ' ' + status(h.storage), 'Checked ' + new Date(h.checkedAt).toLocaleTimeString()].join(' · ');
+    const checks = [
+      d.testHost ? 'Test deployment. Use fictional reports only.' : 'Confirm audience and retention before accepting reports.',
+      d.reviewFirst ? 'Reports start private and need approval.' : 'New reports publish immediately. Enable review first.',
+      d.hostedDatabase ? 'PostgreSQL configured. Verify a backup restore.' : 'SQLite is local. Temporary hosts can lose reports and accounts.',
+      d.hostedPhotos ? 'Private photo storage configured. Test recovery.' : 'Local uploads can disappear on redeploy.',
+      d.cloudRequired ? 'Startup requires both cloud stores.' : 'Cloud storage is optional at startup.',
+      d.updateTag ? 'Android update notice · ' + d.updateTag : 'No Android update notice configured.',
+      'Access uses a shared key. Restrict this desk and add individual sign-in with MFA before public intake.',
+    ];
+    $('checks').replaceChildren(...checks.map(text => element('li', text)));
   } catch {
-    if (!signal.aborted) $('message').textContent = 'Connection interrupted. Refresh before retrying.';
+    $('healthButton').dataset.ok = 'false';
+    $('healthButton').querySelector('span').textContent = 'Check server';
+    $('health').textContent = 'Server checks unavailable. Check your connection.';
+    $('checks').replaceChildren();
   }
 }
 
-function element(tag, text, cls = '') {
-  const node = document.createElement(tag);
-  node.textContent = text;
-  node.className = cls;
-  return node;
+async function counts() {
+  const current = generation;
+  const order = ++countRequest;
+  const numbers = await request('/admin/counts').catch(() => ({}));
+  if (!numbers || current !== generation || order !== countRequest) return;
+  $('counts').replaceChildren(...views.map(([view, label]) => {
+    const button = element('button', label);
+    button.prepend(element('strong', String(numbers[view === 'visible' ? 'published' : view] ?? '–')));
+    button.setAttribute('aria-pressed', String(view === filter.show && !filter.id));
+    button.onclick = () => load({ show: view, id: '' });
+    return button;
+  }));
 }
 
-function action(text, fn, cls) {
-  const button = element('button', text, cls);
-  button.onclick = async () => {
-    button.disabled = true;
-    try { await fn(); } finally { button.disabled = false; }
-  };
-  return button;
+function discard() {
+  return !$('detail').querySelector('[data-edited]') || confirm('Discard unsaved status or response changes?');
 }
 
-function card(report) {
-  const box = element('article', '');
-  const path = '/admin/reports/' + report.id;
-  const visibility = report.hidden ? (report.reviewed ? 'Hidden' : 'Private') : 'Published';
-  box.append(
-    element('small', '#' + report.id + ' · ' + visibility + ' · ' + report.day),
-    element('h2', report.city + ' / ' + report.category),
-    element('p', report.body, 'story'),
-    element('p', [report.office, report.amount && '₹' + report.amount, report.confirmations + ' confirmations',
-      report.flags + ' flags'].filter(Boolean).join(' · ')),
-  );
-  if (report.photoUrl) {
-    const photo = action('View evidence photo', async () => {
-      const blob = await request(report.photoUrl, undefined, true);
-      if (!blob || !box.isConnected) return;
-      const image = new Image();
-      image.alt = 'Submitted evidence';
-      image.src = URL.createObjectURL(blob);
-      photos.add(image.src);
-      photo.replaceWith(image);
-    });
-    box.append(photo);
-  }
-  const status = element('select', '');
-  statuses.forEach((name, index) => status.add(new Option(name, index)));
-  status.selectedIndex = report.status;
-  const label = element('label', 'Status ');
-  label.append(status);
-  const note = element('textarea', report.officialResponse || '');
-  note.maxLength = 500;
-  note.spellcheck = false;
-  const response = element('label', 'Official response · public when published');
-  response.append(note);
-  const controls = element('div', '', 'row');
-  const save = async (change, warning, ban = false) => {
-    if (warning && !confirm(warning)) return;
-    const data = { revision: report.revision, status: status.selectedIndex, officialResponse: note.value, ...change };
-    const buttons = box.querySelectorAll('button');
-    buttons.forEach(b => b.disabled = true);
-    const result = await request(path + (ban ? '/ban' : ''), ban ? {} : data);
-    buttons.forEach(b => b.disabled = false);
-    if (result && box.isConnected) {
-      const photo = box.querySelector('img');
-      if (photo) {
-        URL.revokeObjectURL(photo.src);
-        photos.delete(photo.src);
-      }
-      box.replaceChildren(element('p', 'Report #' + report.id + ' updated.'));
-      $('message').textContent = 'Saved. Refresh to see the latest queue.';
+function select(row, focus = true) {
+  if (selected === row && row) return;
+  if (!discard()) return;
+  selected = row;
+  $('work').classList.toggle('reading', !!row);
+  for (const item of $('list').children) item.setAttribute('aria-current', String(item.dataset.id === String(row?.id)));
+  if (row) {
+    review(row, save);
+    if (focus) {
+      $('detail').querySelector('h2').focus({ preventScroll: true });
+      if (compact.matches) window.scrollTo(0, 0);
+      else if ($('review').getBoundingClientRect().top < 80) $('review').scrollIntoView({ block: 'start' });
     }
-  };
-  controls.append(
-    action(report.hidden ? 'Publish' : 'Keep public', () => save({ hidden: 0 },
-      'Checked the text and any photo for identifying details? This makes the full report public and resolves flags.'), 'primary'),
-    action('Save details', () => save({})),
-    action(report.hidden ? 'Keep hidden' : 'Hide', () => save({ hidden: 1 }, 'Hide this report and resolve its flags?')),
-    action('Ban author', () => save({}, 'Ban this account and hide all its reports? This cannot be undone here.', true), 'danger')
-  );
-  box.append(label, response, controls);
-  return box;
-}
-
-async function load(append = false) {
-  if (!append) clearQueue();
-  const query = new URLSearchParams({ show: $('show').value });
-  if (cursor) query.set('before', cursor);
-  $('more').hidden = true;
-  $('message').textContent = 'Loading…';
-  const rows = await request('/admin/queue?' + query);
-  if (!rows) {
-    if (cursor) $('more').hidden = false;
-    return;
+  } else {
+    clearReview();
+    if (focus) {
+      $('viewTitle').focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+    }
   }
-  $('login').hidden = true;
-  $('tools').hidden = $('lock').hidden = false;
-  $('list').append(...rows.map(card));
-  $('message').textContent = rows.length ? '' : append ? 'End of queue.' : 'No reports in this view.';
-  cursor = rows.at(-1)?.id;
-  $('more').hidden = rows.length < 25;
 }
 
-$('login').onsubmit = event => {
+function render() {
+  $('total').textContent = rows.length + ' loaded';
+  $('viewTitle').textContent = filter.id ? 'Search results' : $('show').selectedOptions[0].text;
+  const entries = rows.map(row => {
+    const item = element('button', '', 'entry');
+    item.dataset.id = row.id;
+    item.setAttribute('aria-current', String(selected === row));
+    const top = element('span', '', 'row');
+    top.append(element('span', '#' + row.id), element('span', state(row), 'tag'), element('time', row.day));
+    const area = row.city === 'Other city' ? 'No specific area' : row.city;
+    item.append(top, element('strong', row.category), element('span', area));
+    if (row.flags || row.photoUrl) item.append(element('small',
+      [row.flags && row.flags + (row.flags === 1 ? ' flag' : ' flags'), row.photoUrl && 'Photo'].filter(Boolean).join(' · ')));
+    item.onclick = () => select(row);
+    return item;
+  });
+  $('list').replaceChildren(...entries);
+  if (!rows.length) {
+    const empty = element('div', '', 'empty');
+    empty.append(element('strong', filter.id ? 'Report not found' : cursor ? 'No more on this page' : 'No reports in this view'),
+      element('p', cursor ? 'Load older reports to continue.' : filter.id ? 'Check the number or clear the search.' : 'Choose another view or refresh later.'));
+    $('list').append(empty);
+  }
+  $('more').hidden = !cursor;
+  if (!selected && !compact.matches && rows.length) select(rows[0], false);
+}
+
+function setFilters() {
+  $('show').value = filter.show;
+  $('number').value = filter.id;
+  $('clear').hidden = !filter.id;
+}
+
+async function load(next = filter, append = false, success = '') {
+  if (busy || !active()) return;
+  if (!append && !discard()) return setFilters();
+  if (!append) {
+    selected = cursor = undefined;
+    rows = [];
+    clearReview();
+    $('work').classList.remove('reading');
+    $('list').replaceChildren();
+    $('work').hidden = true;
+    filter = next;
+    setFilters();
+    $('updated').textContent = '';
+    counts();
+  }
+  const current = generation;
+  wait(true);
+  message('Loading queue…');
+  const query = new URLSearchParams({ show: filter.show });
+  if (filter.id) query.set('id', filter.id);
+  if (append && cursor) query.set('before', cursor);
+  try {
+    const page = await request('/admin/queue?' + query);
+    if (!page || current !== generation) return;
+    rows.push(...page);
+    cursor = page.length === 25 ? page.at(-1).id : null;
+    $('work').hidden = false;
+    render();
+    $('updated').textContent = 'Loaded ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    message(success || (append && !page.length ? 'End of queue.' : ''));
+    if (success) $('message').scrollIntoView({ block: 'center' });
+  } catch (error) {
+    message([success, error.message].filter(Boolean).join(' '));
+  } finally {
+    if (current === generation) wait(false);
+  }
+}
+
+async function save(row, data, kind) {
+  if (busy || selected !== row || !active() || !navigator.onLine) return;
+  wait(true);
+  const current = generation;
+  message('Saving decision…');
+  const ban = kind === 'ban';
+  try {
+    const result = await request('/admin/reports/' + row.id + (ban ? '/ban' : ''), { body: data });
+    if (!result || current !== generation) return;
+    const success = 'Report #' + row.id + ' updated.';
+    clearReview();
+    selected = undefined;
+    $('work').classList.remove('reading');
+    wait(false);
+    if (ban || kind === 'details' || rows.length === 1 || !['todo', 'appeals', 'flagged'].includes(filter.show)) {
+      return await load(filter, false, success + (ban ? ' Account banned.' : ''));
+    }
+    // Keep other reviews in place. Never auto-submit or retry a decision.
+    rows = rows.filter(other => other !== row);
+    render();
+    counts();
+    message(success + ' Refresh to see the latest queue.');
+    $('viewTitle').focus({ preventScroll: true });
+    $('message').scrollIntoView({ block: 'center' });
+  } catch (error) {
+    message(error.message);
+    $('message').scrollIntoView({ block: 'center' });
+  } finally {
+    if (current === generation) wait(false);
+  }
+}
+
+$('back').onclick = () => select(null);
+$('show').onchange = () => load({ show: $('show').value, id: '' });
+$('lookup').onsubmit = event => {
   event.preventDefault();
-  key = $('key').value.trim();
-  $('key').value = '';
-  touch();
-  load();
+  const id = $('number').value;
+  load({ show: id ? 'all' : filter.show, id });
 };
-$('show').onchange = $('reload').onclick = () => load();
-$('more').onclick = () => load(true);
+$('reload').onclick = () => { health(); load(); };
+$('clear').onclick = () => load({ show: 'todo', id: '' });
+$('more').onclick = () => load(filter, true);
+$('healthButton').onclick = () => { $('healthDialog').showModal(); health(); };
+compact.onchange = () => {
+  if (!compact.matches && !selected && rows.length) select(rows[0], false);
+};
+// Browser connectivity is only a hint. Never replay a failed write on reconnect.
+function connection() {
+  $('offline').hidden = navigator.onLine;
+  if (!active()) return;
+  if (navigator.onLine) {
+    health();
+    message('Back online. Refresh to check for changes.');
+  } else {
+    $('decision').close();
+    $('healthButton').dataset.ok = 'false';
+    $('healthButton').querySelector('span').textContent = 'Offline';
+  }
+}
+connection();
+window.addEventListener('offline', connection);
+window.addEventListener('online', connection);
+setInterval(health, 60_000);
+connect(() => {
+  $('welcome').hidden = true;
+  $('loginMessage').textContent = '';
+  $('tools').hidden = $('lock').hidden = $('healthButton').hidden = false;
+  health();
+  load();
+}, reset);

@@ -1,36 +1,107 @@
 <!doctype html>
 <html lang="en">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Moderation · JanNetra</title>
-<link rel="stylesheet" href="/admin/style.css">
-<script src="/admin/panel.js" defer></script>
-<header><strong>JanNetra</strong> / Moderation <button hidden id="lock">Lock panel</button></header>
-<main>
-  <form id="login" autocomplete="off">
-    <small>Restricted workspace</small>
-    <h1>Review desk</h1>
-    <p>Use a trusted device. This panel locks after 10 minutes of inactivity.</p>
-    <label for="key">Admin key</label>
-    <input id="key" type="password" autocomplete="off" required maxlength="512">
-    <button class="primary">Open queue →</button>
-  </form>
-  <div hidden id="tools">
-    <h1>Report queue</h1>
-    <div class="row">
-      <label for="show">View</label>
-      <select id="show">
-        <option value="todo">Needs review</option>
-        <option value="flagged">Flagged</option>
-        <option value="visible">Published</option>
-        <option value="hidden">Private &amp; hidden</option>
-        <option value="all">All reports</option>
-      </select>
-      <button id="reload">Refresh</button>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#123f39">
+  <meta name="robots" content="noindex,nofollow">
+  <title>JanNetra Admin · Moderation</title>
+  <link rel="icon" href="/admin/icon.svg">
+  <link rel="apple-touch-icon" href="/admin/icon-192.png">
+  <link rel="manifest" href="/admin/manifest.webmanifest">
+  <link rel="stylesheet" href="/admin/style.css">
+  <script type="module" src="/admin/panel.js"></script>
+</head>
+<body>
+<div id="desk">
+  <header>
+    <div class="bar">
+      <div class="brand"><img src="/admin/icon.svg" alt="" width="38" height="38">JanNetra <span>Admin</span></div>
+      <button id="install">Install app</button>
+      <button hidden id="healthButton" aria-label="Server checks"><i></i><span>Server checks</span></button>
+      <button hidden id="lock">Lock panel</button>
     </div>
-  </div>
-  <p id="message" role="status"></p>
-  <section id="list" aria-label="Reports"></section>
-  <button hidden id="more">Load older reports</button>
-</main>
+    <p id="offline" role="alert" hidden>Offline. Changes won’t be sent. Reconnect and refresh before deciding.</p>
+    <p id="expiry" role="status" hidden>Session ends in under two minutes. Finish this review before signing in again.</p>
+  </header>
+  <main>
+    <!-- test notice -->
+    <noscript>Enable JavaScript on this trusted device to use the review desk.</noscript>
+    <div id="welcome">
+      <div class="print">
+        <p class="eyebrow">Community moderation</p>
+        <h1>Review desk</h1>
+        <img src="/admin/desk.svg" alt="" width="500" height="282">
+      </div>
+      <form id="login" autocomplete="off">
+        <h2>Sign in to review</h2>
+        <p>Use the admin key for this server on a trusted device.</p>
+        <label for="key">Admin key</label>
+        <input id="key" type="password" autocomplete="off" required maxlength="512" autocapitalize="off" spellcheck="false">
+        <button class="primary" id="open" disabled>Open queue <span aria-hidden="true">→</span></button>
+        <p id="loginMessage" role="status"></p>
+        <p class="hint">The desk locks after 10 minutes of inactivity or one minute in the background. Sign in again after 30 minutes.</p>
+      </form>
+    </div>
+    <section hidden id="tools" aria-label="Review desk">
+      <div class="title row">
+        <h1>Report queue</h1>
+        <button id="reload"><span aria-hidden="true">↻</span> Refresh</button>
+      </div>
+      <nav id="counts" aria-label="Filter by review queue"></nav>
+      <div id="filters" class="row">
+        <label for="show">View</label>
+        <select id="show">
+          <option value="todo">Needs review</option>
+          <option value="appeals">Second reviews</option>
+          <option value="flagged">Flagged</option>
+          <option value="visible">Published</option>
+          <option value="hidden">Private &amp; hidden</option>
+          <option value="all">All reports</option>
+        </select>
+        <form id="lookup" class="row" role="search">
+          <label for="number">Report #</label>
+          <input id="number" type="text" inputmode="numeric" maxlength="16" pattern="[1-9][0-9]*" placeholder="Any" autocomplete="off">
+          <button>Find</button>
+        </form>
+        <button hidden id="clear">Clear search</button>
+        <span class="hint" id="updated"></span>
+      </div>
+    </section>
+    <p id="message" role="status"></p>
+    <div id="work" hidden>
+      <section class="inbox" aria-label="Loaded reports">
+        <div class="subhead"><h2 id="viewTitle" tabindex="-1"></h2><span id="total"></span></div>
+        <div id="list"></div>
+        <button hidden id="more">Load older reports</button>
+      </section>
+      <section id="review" aria-label="Report details">
+        <button id="back">← Back to queue</button>
+        <div id="detail"></div>
+      </section>
+    </div>
+  </main>
+  <dialog id="healthDialog" aria-labelledby="healthTitle">
+    <h2 id="healthTitle">Server checks</h2>
+    <p id="health" role="status"></p>
+    <ul id="checks"></ul>
+    <form method="dialog"><button>Close</button></form>
+  </dialog>
+  <dialog id="decision" aria-labelledby="decisionTitle"></dialog>
+  <dialog id="installHelp" aria-labelledby="installTitle">
+    <h2 id="installTitle">Install JanNetra Admin</h2>
+    <p>Install only on a trusted, screen-locked device. You still need a connection and your admin key.</p>
+    <p><strong>Android · Chrome</strong><br>Open the browser menu, choose Add to home screen and then Install.</p>
+    <p><strong>iPhone or iPad · Safari</strong><br>Choose Share, then Add to Home Screen. Turn on Open as Web App if available.</p>
+    <p><strong>Desktop</strong><br>Look for the install icon in Chrome or Edge. If unavailable, bookmark this page.</p>
+    <form method="dialog"><button>Close</button></form>
+  </dialog>
+</div>
+<section hidden id="shield" aria-label="Privacy cover">
+  <h1>Review paused</h1>
+  <p>Check that your screen is private.</p>
+  <button class="primary" id="resume">Return to desk</button>
+  <button id="end">Lock panel</button>
+</section>
+</body>
 </html>

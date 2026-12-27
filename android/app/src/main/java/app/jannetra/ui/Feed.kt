@@ -7,6 +7,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -16,6 +18,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
@@ -35,7 +38,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.jannetra.R
 import app.jannetra.data.*
 import coil3.compose.AsyncImage
+import coil3.request.CachePolicy
+import coil3.request.ImageRequest
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 // ---------- small shared pieces ----------
 
@@ -59,7 +65,7 @@ fun StatusMark(s: Status) {
 @Composable
 fun ChipGroup(options: List<String>, selected: String, onSelect: (String) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) {
-        options.forEach { o -> FilterChip(selected = o == selected, onClick = { onSelect(o) }, label = { Text(o) }) }
+        options.forEach { o -> FilterChip(selected = o == selected, onClick = { onSelect(o) }, label = { Text(optionLabel(o)) }) }
     }
 }
 
@@ -73,18 +79,25 @@ fun SectionLabel(text: String) {
 
 @Composable
 fun Photo(r: Report, height: Dp) {
-    Box(
-        Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
-        contentAlignment = Alignment.BottomStart,
-    ) {
-        if (r.photoUrl != null) {
-            AsyncImage(model = r.photoUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        } else {
-            Text(
-                stringResource(R.string.photo_note), style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(Space.s),
-            )
-        }
+    var failed by remember(r.photoUrl) { mutableStateOf(false) }
+    val url = r.photoUrl
+    if (url == null || failed) {
+        Text(stringResource(R.string.photo_note), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = Space.s))
+        return
+    }
+    val context = LocalContext.current
+    val request = remember(context, url) {
+        ImageRequest.Builder(context).data(url).diskCachePolicy(CachePolicy.DISABLED)
+            .memoryCachePolicy(CachePolicy.DISABLED).build()
+    }
+    var loading by remember(request) { mutableStateOf(true) }
+    Box(Modifier.fillMaxWidth().height(height).clip(MaterialTheme.shapes.medium)
+        .background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+        if (loading) CircularProgressIndicator(Modifier.size(24.dp))
+        AsyncImage(model = request, contentDescription = stringResource(R.string.lbl_photo),
+            onSuccess = { loading = false }, onError = { failed = true },
+            contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
     }
 }
 
@@ -92,32 +105,57 @@ fun Photo(r: Report, height: Dp) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FeedScreen(vm: AppViewModel, onOpen: (Long) -> Unit) {
+fun FeedScreen(vm: AppViewModel, track: () -> Unit, onResumeDraft: () -> Unit, onOpen: (Long) -> Unit) {
     val items by vm.feed.collectAsStateWithLifecycle()
+    val prefs by vm.prefs.collectAsStateWithLifecycle()
+    val hasMore by vm.hasMore.collectAsStateWithLifecycle()
     val f by vm.filter.collectAsStateWithLifecycle()
-    val loading by vm.loading.collectAsStateWithLifecycle()
-    val offline by vm.offline.collectAsStateWithLifecycle()
+    val status by vm.sync.collectAsStateWithLifecycle()
+    val loading = status.refreshing
     val listState = rememberLazyListState()
     var showFilters by rememberSaveable { mutableStateOf(false) }
-    val cityChips = remember { listOf("All", "Following") + Cities }
-    val activeFilters = (if (f.top) 1 else 0) + (if (f.type != null) 1 else 0)
+    val cityChips = (listOf("All", "Following", f.city) + prefs?.follow.orEmpty()).distinct()
+    var compact by rememberSaveable { mutableStateOf(false) }
 
-    // Load the next page a little before the end of the list.
-    val size by rememberUpdatedState(items.size)
-    LaunchedEffect(listState) {
-        snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
-            .collect { last -> if (size > 0 && last >= size - 2) vm.loadMore() }
+    val activeFilters = f.count
+    val paging by vm.loadingMore.collectAsStateWithLifecycle()
+    val pageIssue by vm.pageIssue.collectAsStateWithLifecycle()
+    // Filtered pages may have no matches. Let the reader choose how far to search.
+    LaunchedEffect(listState, f, hasMore, pageIssue, loading) {
+        if (f == FeedFilter() && hasMore && pageIssue == null && !loading) {
+            snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
+                .collect { last -> if (last > 0 && last >= listState.layoutInfo.totalItemsCount - 3) vm.loadMore() }
+        }
     }
 
     PullToRefreshBox(isRefreshing = loading, onRefresh = { vm.refresh() }, modifier = Modifier.fillMaxSize()) {
         LazyColumn(state = listState, contentPadding = PaddingValues(bottom = Space.xl)) {
+            item(key = "start") {
+                ReportHeader(vm.hasDraft, vm.sending.value, onResumeDraft, track)
+            }
             item(key = "search", contentType = "search") {
+                Row(Modifier.padding(horizontal = Space.l).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { ScreenTitle(stringResource(R.string.public_feed)) }
+                    if (f == FeedFilter() && items.isNotEmpty()) {
+                        TextButton(onClick = { compact = !compact }) {
+                            Text(stringResource(if (compact) R.string.entry_full else R.string.entry_compact))
+                        }
+                    }
+                    if (f != FeedFilter()) TextButton(onClick = { vm.filter.value = FeedFilter() }) {
+                        Text(stringResource(R.string.clear))
+                    }
+                }
                 Row(Modifier.padding(start = Space.l, end = Space.xs, top = Space.xs), verticalAlignment = Alignment.CenterVertically) {
                     TextField(
                         value = f.query,
-                        onValueChange = { q -> vm.filter.update { it.copy(query = q) } },
+                        onValueChange = { q -> vm.filter.update { it.copy(query = q.take(100)) } },
                         placeholder = { Text(stringResource(R.string.search_hint)) },
                         leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                        trailingIcon = if (f.query.isEmpty()) null else {
+                            { IconButton(onClick = { vm.filter.update { it.copy(query = "") } }) {
+                                Icon(Icons.Filled.Close, stringResource(R.string.clear_search))
+                            } }
+                        },
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
                         colors = TextFieldDefaults.colors(
@@ -145,113 +183,168 @@ fun FeedScreen(vm: AppViewModel, onOpen: (Long) -> Unit) {
                             label = {
                                 Text(
                                     when (c) {
+                                        NO_PLACE -> stringResource(R.string.no_place)
                                         "All" -> stringResource(R.string.filter_all)
                                         "Following" -> stringResource(R.string.filter_following)
-                                        else -> c
+                                        else -> areaLabel(c)
                                     }
                                 )
                             },
                         )
                     }
-                }
-            }
-            if (offline) {
-                item(key = "offline", contentType = "banner") {
-                    Text(
-                        stringResource(R.string.offline_banner), style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer).padding(Space.m),
-                    )
-                }
-            }
-            if (offline && !loading) {
-                item(key = "retry") {
-                    TextButton(onClick = vm::refresh, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.retry_feed))
+                    item(key = "place-picker") {
+                        PlacePicker(vm, null) { place -> vm.filter.update { it.copy(city = place) } }
                     }
                 }
             }
-            if (items.isEmpty() && !loading && !offline) {
+            if (loading || status.feedIssue != null) {
+                item(key = "connection", contentType = "banner") {
+                    Box(Modifier.padding(horizontal = Space.l)) {
+                        SyncNotice(loading, status.feedIssue, vm::refresh)
+                    }
+                }
+            }
+            if (f != FeedFilter() && items.isNotEmpty()) {
+                item(key = "matches") {
+                    Text(stringResource(R.string.match_count, items.size), Modifier.padding(horizontal = Space.l, vertical = Space.s),
+                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            if (items.isEmpty() && !loading && status.feedIssue == null) {
                 item(key = "empty", contentType = "empty") {
-                    Text(
-                        stringResource(R.string.empty_feed), color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.fillMaxWidth().padding(Space.xl * 2),
-                    )
+                    if (f == FeedFilter()) EmptyState(stringResource(R.string.home_empty), stringResource(R.string.home_wait))
+                    else {
+                        EmptyState(stringResource(R.string.no_matches))
+                        if (f == FeedFilter(query = f.query)) {
+                            exactReceipt(f.query)?.let { id ->
+                                key(id) { Box(Modifier.padding(horizontal = Space.l)) { LookupButton(id, vm, onOpen) } }
+                            }
+                        }
+                    }
                 }
             }
             items(items, key = { it.id }, contentType = { "report" }) { r ->
                 ReportRow(
-                    r = r,
+                    r = r, compact = compact,
+                    saved = r.id.toString() in prefs?.saved.orEmpty(),
+                    onSave = { vm.toggle(Keys.saved, r.id.toString()) },
                     onOpen = { onOpen(r.id) },
                     onConfirm = { vm.confirm(r.id) },
                     modifier = Modifier.animateItem(),
                 )
             }
+            if (hasMore && !loading) {
+                item(key = "older") {
+                    Column(Modifier.fillMaxWidth().padding(Space.l), horizontalAlignment = Alignment.CenterHorizontally) {
+                        if (paging) LinearProgressIndicator(Modifier.fillMaxWidth())
+                        else {
+                            pageIssue?.let { Text(it.explanation(), color = MaterialTheme.colorScheme.error) }
+                            OutlinedButton(onClick = vm::loadMore) {
+                                Text(stringResource(if (pageIssue == null) R.string.older_reports else R.string.retry_feed))
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
-    if (showFilters) FilterSheet(f, onChange = { g -> vm.filter.update { g(it) } }) { showFilters = false }
+    if (showFilters) {
+        val places by vm.places.collectAsStateWithLifecycle()
+        LaunchedEffect(Unit) { vm.loadPlaces() }
+        FilterSheet(f, places?.categories ?: Categories, onChange = { g -> vm.filter.update { g(it) } }) { showFilters = false }
+    }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun FilterSheet(f: FeedFilter, onChange: ((FeedFilter) -> FeedFilter) -> Unit, onClose: () -> Unit) {
+private fun FilterSheet(f: FeedFilter, categories: List<String>, onChange: ((FeedFilter) -> FeedFilter) -> Unit, onClose: () -> Unit) {
     val all = stringResource(R.string.type_all)
     ModalBottomSheet(onDismissRequest = onClose) {
-        Column(Modifier.padding(horizontal = Space.l).padding(bottom = Space.xl).navigationBarsPadding()) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Space.l).padding(bottom = Space.xl).navigationBarsPadding()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.filters), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                TextButton(onClick = { onChange { it.copy(top = false, type = null) } }) { Text(stringResource(R.string.clear)) }
+                TextButton(onClick = { onChange { FeedFilter(query = it.query, city = it.city) } }) { Text(stringResource(R.string.clear)) }
             }
             Spacer(Modifier.height(Space.s))
-            Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
                 FilterChip(selected = !f.top, onClick = { onChange { it.copy(top = false) } }, label = { Text(stringResource(R.string.sort_latest)) })
                 FilterChip(selected = f.top, onClick = { onChange { it.copy(top = true) } }, label = { Text(stringResource(R.string.sort_top)) })
             }
             Spacer(Modifier.height(Space.l))
-            ChipGroup(listOf(all) + Categories, f.type ?: all) { c -> onChange { it.copy(type = if (c == all) null else c) } }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                FilterChip(f.savedOnly, { onChange { it.copy(savedOnly = !it.savedOnly) } }, { Text(stringResource(R.string.sec_saved)) })
+                FilterChip(f.photosOnly, { onChange { it.copy(photosOnly = !it.photosOnly) } }, { Text(stringResource(R.string.has_photo)) })
+            }
+            SectionLabel(stringResource(R.string.report_status))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                Status.entries.forEach { status ->
+                    FilterChip(f.status == status, { onChange { it.copy(status = if (it.status == status) null else status) } },
+                        { Text(status.label()) })
+                }
+            }
+            SectionLabel(stringResource(R.string.report_category))
+            ChipGroup(listOf(all) + categories, f.type ?: all) { c -> onChange { it.copy(type = if (c == all) null else c) } }
             Spacer(Modifier.height(Space.l))
             Button(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.done)) }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ReportRow(r: Report, onOpen: () -> Unit, onConfirm: () -> Unit, modifier: Modifier = Modifier) {
+fun ReportRow(r: Report, compact: Boolean, saved: Boolean, onSave: () -> Unit, onOpen: () -> Unit, onConfirm: () -> Unit, modifier: Modifier = Modifier) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
-        Column(Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(horizontal = Space.l, vertical = 14.dp)) {
-            Text(
-                "${r.city} · ${r.category} · ${r.whenText}",
-                style = MaterialTheme.typography.labelMedium, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(r.title, style = MaterialTheme.typography.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(Space.xs))
-            Text(r.body, style = MaterialTheme.typography.bodyMedium, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (r.hasPhoto) {
-                Spacer(Modifier.height(10.dp))
+    Column(modifier.padding(horizontal = Space.l, vertical = 5.dp).fillMaxWidth()
+        .clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(horizontal = Space.l, vertical = Space.m)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(areaLabel(r.city) + "  ·  " + optionLabel(r.category), style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.primary)
+                Text("#" + r.id, style = MaterialTheme.typography.labelMedium, color = muted)
+            }
+            Spacer(Modifier.height(Space.s))
+            if (compact) Text(r.title.ifBlank { r.body }, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.titleMedium)
+            else Narrative(r, preview = true)
+            if (!compact && r.hasPhoto) {
+                Spacer(Modifier.height(Space.m))
                 Photo(r, 168.dp)
             }
             Spacer(Modifier.height(Space.m))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                StatusMark(r.status)
-                Spacer(Modifier.width(6.dp))
-                Text(r.status.label(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.width(Space.m))
-                Text(stringResource(R.string.n_comments, r.commentCount), style = MaterialTheme.typography.labelMedium, color = muted)
-                Spacer(Modifier.weight(1f))
-                val pad = PaddingValues(horizontal = Space.m, vertical = 6.dp)
-                if (r.mine) {
-                    Text(stringResource(R.string.your_report, r.confirmations), style = MaterialTheme.typography.labelMedium, color = muted)
-                } else if (r.confirmedByMe) {
-                    FilledTonalButton(onClick = {}, contentPadding = pad) { Text(stringResource(R.string.you_confirmed, r.confirmations)) }
-                } else {
-                    OutlinedButton(onClick = onConfirm, contentPadding = pad) { Text(stringResource(R.string.see_too, r.confirmations)) }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.m), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    StatusMark(r.status)
+                    Spacer(Modifier.width(6.dp))
+                    Text(r.status.label(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                 }
+                Text(optionLabel(r.whenText), style = MaterialTheme.typography.labelMedium, color = muted)
+                if (r.commentsOpen) Text(stringResource(R.string.n_comments, r.commentCount),
+                    style = MaterialTheme.typography.labelMedium, color = muted)
             }
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        if (!compact) FlowRow(Modifier.padding(horizontal = Space.l).padding(bottom = Space.s),
+            horizontalArrangement = Arrangement.spacedBy(Space.m)) {
+            if (r.mine || r.confirmedByMe) {
+                Text(stringResource(if (r.mine) R.string.your_report else R.string.you_confirmed, r.confirmations),
+                    style = MaterialTheme.typography.labelLarge, color = muted, modifier = Modifier.padding(vertical = 14.dp))
+            } else {
+                OutlinedButton(onClick = onConfirm) { Text(stringResource(R.string.see_too, r.confirmations)) }
+            }
+            FilterChip(selected = saved, onClick = onSave, label = { Text(stringResource(if (saved) R.string.saved else R.string.save)) })
+        }
     }
+}
+
+@Composable
+private fun Narrative(report: Report, preview: Boolean) {
+    // The server often derives its title from the first 90 characters of the narrative.
+    val derived = report.body.startsWith(report.title)
+    if (!derived) {
+        Text(report.title, style = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.height(Space.xs))
+    }
+    Text(report.body, style = if (derived && preview) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
+        maxLines = if (preview) 4 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
 }
 
 // ---------- helpers ----------
@@ -315,13 +408,12 @@ fun DetailSheet(id: Long, vm: AppViewModel, p: UserPrefs, say: (String) -> Unit,
     ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         LazyColumn(Modifier.imePadding(), contentPadding = PaddingValues(start = Space.l, end = Space.l, bottom = Space.xl)) {
             item {
-                Text("${report.alias} · ${report.city} · ${report.category} · ${report.whenText}", style = MaterialTheme.typography.labelMedium, color = muted)
+                ScreenTitle(stringResource(R.string.report_number, id))
+                Text("${report.alias} · ${areaLabel(report.city)} · ${optionLabel(report.category)} · ${optionLabel(report.whenText)}", style = MaterialTheme.typography.labelMedium, color = muted)
                 Spacer(Modifier.height(Space.s))
-                Text(report.title, style = MaterialTheme.typography.titleLarge)
-                Spacer(Modifier.height(Space.s))
-                Text(report.body, style = MaterialTheme.typography.bodyLarge)
+                Narrative(report, preview = false)
                 if (report.hasPhoto) { Spacer(Modifier.height(Space.m)); Photo(report, 220.dp) }
-                report.amount?.let { Text(stringResource(R.string.amount_asked, it), color = muted, modifier = Modifier.padding(top = Space.s)) }
+                report.amount?.let { Text(stringResource(R.string.amount_asked, displayAmount(it)), color = muted, modifier = Modifier.padding(top = Space.s)) }
                 report.office?.let { Text(stringResource(R.string.office_is, it), color = muted) }
                 report.evidenceHash?.let {
                     Text(
@@ -330,16 +422,11 @@ fun DetailSheet(id: Long, vm: AppViewModel, p: UserPrefs, say: (String) -> Unit,
                     )
                 }
                 Spacer(Modifier.height(Space.l))
-                Status.entries.forEach { s ->
-                    val done = s.ordinal <= report.status.ordinal
-                    Row(Modifier.padding(vertical = Space.xs), verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            Modifier.size(10.dp).clip(RoundedCornerShape(50))
-                                .background(if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Text(s.label(), color = if (done) MaterialTheme.colorScheme.onSurface else muted)
-                    }
+                Text(stringResource(R.string.report_status), color = muted, style = MaterialTheme.typography.labelMedium)
+                Row(Modifier.padding(vertical = Space.s), verticalAlignment = Alignment.CenterVertically) {
+                    StatusMark(report.status)
+                    Spacer(Modifier.width(Space.s))
+                    Text(report.status.label(), style = MaterialTheme.typography.titleMedium)
                 }
                 report.officialResponse?.let {
                     Column(
@@ -362,14 +449,18 @@ fun DetailSheet(id: Long, vm: AppViewModel, p: UserPrefs, say: (String) -> Unit,
                         onClick = { openUrl(ctx, "https://wa.me/?text=" + Uri.encode(shareLine)) },
                         label = { Text(stringResource(R.string.whatsapp)) },
                     )
-                    FilterChip(
+                    if (!report.mine && !report.confirmedByMe) {
+                        AssistChip(onClick = { vm.confirm(id) },
+                            label = { Text(stringResource(R.string.see_too, report.confirmations)) })
+                    }
+                    if (report.city != NO_PLACE) FilterChip(
                         selected = report.city in p.follow,
                         onClick = { vm.toggle(Keys.follow, report.city) },
                         label = {
-                            Text(stringResource(if (report.city in p.follow) R.string.following_city else R.string.follow_city, report.city))
+                            Text(stringResource(if (report.city in p.follow) R.string.following_city else R.string.follow_city, areaLabel(report.city)))
                         },
                     )
-                    AssistChip(onClick = { copyText(ctx, rtiText(report)); say(rtiMsg) }, label = { Text(stringResource(R.string.draft_rti)) })
+                    if (indianPlace(report.city)) AssistChip(onClick = { copyText(ctx, rtiText(report)); say(rtiMsg) }, label = { Text(stringResource(R.string.draft_rti)) })
                     AssistChip(
                         onClick = { vm.flag(id) },
                         enabled = id !in flagged,
@@ -396,7 +487,7 @@ fun DetailSheet(id: Long, vm: AppViewModel, p: UserPrefs, say: (String) -> Unit,
                         OutlinedTextField(
                             value = draft, enabled = !posting,
                             onValueChange = { if (it.length <= 300) draft = it },
-                            placeholder = { Text(stringResource(R.string.comment_as, if (report.mine) report.alias else p.alias)) },
+                            placeholder = { Text(if (report.mine) stringResource(R.string.comment_as, report.alias) else stringResource(R.string.thread_reply)) },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                         )
@@ -411,8 +502,32 @@ fun DetailSheet(id: Long, vm: AppViewModel, p: UserPrefs, say: (String) -> Unit,
                             enabled = !posting && draft.isNotBlank(),
                         ) { Text(stringResource(R.string.post)) }
                     }
+                    if (!posting) ContactTools(draft) { draft = it }
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun LookupButton(id: Long, vm: AppViewModel, onOpen: (Long) -> Unit) {
+    val scope = rememberCoroutineScope()
+    var busy by remember(id) { mutableStateOf(false) }
+    var issue by remember(id) { mutableStateOf<RequestIssue?>(null) }
+    Column {
+        TextButton(enabled = !busy, onClick = {
+            busy = true
+            issue = null
+            scope.launch {
+                try {
+                    issue = vm.loadReport(id)
+                    if (issue == null) onOpen(id)
+                } finally {
+                    busy = false
+                }
+            }
+        }) { Text(stringResource(R.string.lookup_report, id)) }
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        issue?.let { Text(it.explanation(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
     }
 }

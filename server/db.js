@@ -51,6 +51,9 @@ export function openDb(file) {
   addColumn('users', 'prev_refresh_hash', 'TEXT');
   addColumn('reports', 'reviewed', 'INTEGER NOT NULL DEFAULT 0');
   addColumn('reports', 'revision', 'INTEGER NOT NULL DEFAULT 0');
+  addColumn('reports', 'review_reason', 'TEXT');
+  addColumn('reports', 'appeal', 'INTEGER NOT NULL DEFAULT 0 CHECK (appeal IN (0,1,2))');
+  db.exec('CREATE INDEX IF NOT EXISTS reports_appeals ON reports(id DESC) WHERE appeal=1');
   addColumn('reports', 'request_id', 'TEXT');
   db.pragma('secure_delete = ON');
   db.exec(`

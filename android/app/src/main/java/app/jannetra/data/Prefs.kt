@@ -15,11 +15,13 @@ object Keys {
     val alias = stringPreferencesKey("alias")
     val theme = stringPreferencesKey("theme")
     val home = stringPreferencesKey("home")
+    val readAlerts = stringSetPreferencesKey("readAlerts")
     val saved = stringSetPreferencesKey("saved")
     val follow = stringSetPreferencesKey("follow")
     val confirmed = stringSetPreferencesKey("confirmed")
     val blockShots = booleanPreferencesKey("blockShots")
     val bigText = booleanPreferencesKey("bigText")
+    val autoUpdate = booleanPreferencesKey("githubStartupCheck")
     val autoHide = booleanPreferencesKey("autoHide")
     val draft = stringPreferencesKey("draft")
 }
@@ -28,12 +30,14 @@ data class UserPrefs(
     val onboarded: Boolean = false,
     val alias: String = "",
     val theme: String = "auto",
-    val home: String = "Delhi",
+    val home: String = NO_PLACE,
+    val readAlerts: Set<String> = emptySet(),
     val saved: Set<String> = emptySet(),
     val follow: Set<String> = emptySet(),
     val confirmed: Set<String> = emptySet(),
     val blockShots: Boolean = true,
     val bigText: Boolean = false,
+    val autoUpdate: Boolean = false,
     val autoHide: Boolean = false,
 )
 
@@ -43,12 +47,14 @@ class PrefsStore(private val ctx: Context) {
             onboarded = p[Keys.onboarded] ?: false,
             alias = p[Keys.alias] ?: "",
             theme = p[Keys.theme] ?: "auto",
-            home = p[Keys.home] ?: "Delhi",
+            home = p[Keys.home] ?: NO_PLACE,
+            readAlerts = p[Keys.readAlerts].orEmpty(),
             saved = p[Keys.saved] ?: emptySet(),
             follow = p[Keys.follow] ?: emptySet(),
             confirmed = p[Keys.confirmed] ?: emptySet(),
             blockShots = p[Keys.blockShots] ?: true,
             bigText = p[Keys.bigText] ?: false,
+            autoUpdate = p[Keys.autoUpdate] ?: false,
             autoHide = p[Keys.autoHide] ?: false,
         )
     }
