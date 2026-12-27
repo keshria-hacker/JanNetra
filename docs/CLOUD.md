@@ -12,9 +12,9 @@ The Android API can use Supabase PostgreSQL and a private Supabase Storage bucke
 | --- | --- |
 | Source | On [GitHub main](https://github.com/keshria-hacker/JanNetra/commits/main/), note the commit ID you intend to deploy. Check [server/package.json](../server/package.json) and the [Android build](../android/app/build.gradle.kts) at that revision. |
 | Live API and panel | In the [Render dashboard](https://dashboard.render.com/), open the **web service**. Check its repository, branch and latest successful deploy in Events. Compare the commit ID. |
-| Installed APK | In **You → App updates**, check the version. In **You → Server connection**, check the hostname. Rebuilding the server cannot replace an installed APK. |
+| Installed APK | In **You → Connection and updates → App updates**, check the version. In **You → Connection and updates → Server connection**, check the hostname. Rebuilding the server cannot replace an installed APK. |
 
-The 0.5.0 source is on `main`. The checked-in [Blueprint](../render.yaml) specifies `branch: development` for the web service. The branch containing a Blueprint and the branch its service builds can differ. Selecting a new Blueprint source alone will not change that line.
+Android 0.6.0 works with server 0.5.0. Updating the app alone does not require a server redeploy. The checked-in [Blueprint](../render.yaml) specifies `branch: development` for the web service. The branch containing a Blueprint and the branch its service builds can differ. Selecting a new Blueprint source alone will not change that line.
 
 **For an existing deployment**, record the active commit and protect data before any change. If the service is Blueprint-managed, align the service branch in the controlling Blueprint with the intended revision and review the sync preview. For a manually managed service, check its branch in Settings. Verify the commit ID after deployment. Do not create a second service just to update the first one.
 
@@ -85,19 +85,19 @@ If a deployment fails, pause intake, check the last successful commit, database 
 
 ## Notify Android testers of an update
 
-Android **0.5.0** has version code **8**. The [README download](../README.md#install-on-your-phone) is a temporary debug-signed workflow artifact. It does not appear in the in-app release feed. Only proceed with publication after the owner approves a signed release. The following example uses a hypothetical **0.5.1** with code **9**.
+Android **0.6.0** has version code **9**. The [README download](../README.md#install-on-your-phone) is a temporary debug-signed workflow artifact. It does not appear in the in-app release feed. Only proceed with publication after the owner approves a signed release. The following example uses a hypothetical **0.6.1** with code **10**.
 
 ### Publish a compatible APK
 
-1. Increase both `versionCode` and `versionName` in `android/app/build.gradle.kts`. For example, use code `9` and version `0.5.1` if both are still higher than all prior releases.
+1. Increase both `versionCode` and `versionName` in `android/app/build.gradle.kts`. For example, use code `10` and version `0.6.1` if both are still higher than all prior releases.
 2. Build for the same server and application ID. Use **Build → Generate Signed Bundle / APK** in Android Studio with the same private signing key for every release. Keep a secure backup outside Git. Choose a stable release key before onboarding real users. Never distribute CI debug artifacts as a production channel. Different GitHub runners can generate different debug keys.
 3. Verify the signer with `apksigner verify --print-certs file.apk` and compare it with the previous release. Android cannot upgrade an install signed by a different key. Uninstalling can permanently lose account access, drafts and settings.
-4. Create a public, stable [GitHub Release](https://github.com/keshria-hacker/JanNetra/releases) and mark it latest. For version 0.5.1 use tag `v0.5.1`. Attach exactly one matching APK per application ID. For `app.jannetra.cloudtest` use `JanNetra-Cloud-Test-0.5.1.apk` or `JanNetra-Cloud-Test.apk`. For `app.jannetra` use `JanNetra-0.5.1.apk` or `JanNetra.apk`. Wait for the GitHub API to show a SHA-256 digest. A GitHub Actions artifact by itself is insufficient.
-5. Test **You → App updates → Check GitHub for updates** on an older compatible device. Tap **Update**, allow installs from JanNetra if Android asks, and confirm the installation. Verify the account survives and that the same release is no longer offered. You can revoke the install permission afterward.
+4. Create a public, stable [GitHub Release](https://github.com/keshria-hacker/JanNetra/releases) and mark it latest. For version 0.6.1 use tag `v0.6.1`. Attach exactly one matching APK per application ID. For `app.jannetra.cloudtest` use `JanNetra-Cloud-Test-0.6.1.apk` or `JanNetra-Cloud-Test.apk`. For `app.jannetra` use `JanNetra-0.6.1.apk` or `JanNetra.apk`. Wait for the GitHub API to show a SHA-256 digest. A GitHub Actions artifact by itself is insufficient.
+5. Test **You → Connection and updates → App updates → Check GitHub for updates** on an older compatible device. Tap **Update**, allow installs from JanNetra if Android asks, and confirm the installation. Verify the account survives and that the same release is no longer offered. You can revoke the install permission afterward.
 
 ### Choose how people hear about releases
 
-By default the app asks its own server for `GET /v1/release`. To announce a published release, set `APK_VERSION_CODE` and `APK_RELEASE_TAG` together, for example `9` and `v0.5.1`. Leave both unset to disable server announcements. Secure any temporary Render data **before** changing settings because a restart can erase local files.
+By default the app asks its own server for `GET /v1/release`. To announce a published release, set `APK_VERSION_CODE` and `APK_RELEASE_TAG` together, for example `10` and `v0.6.1`. Leave both unset to disable server announcements. Secure any temporary Render data **before** changing settings because a restart can erase local files.
 
 Users who enable **Check GitHub at startup** check the latest release directly instead of relying on server announcements. That setting is off by default. GitHub can see the device IP address on direct checks and downloads. The updater sends no JanNetra session token or report content. Downloads begin only after the user chooses **Update**.
 

@@ -8,9 +8,9 @@ JanNetra is an independent, open-source Android app for reporting suspected corr
 
 **We need funding to run a reliable public service.** The free Render server is for testing. A public launch needs dependable hosting, private storage, backups, security reviews and trained moderators. [How to support JanNetra](docs/SUPPORT.md).
 
-[![Download Android test APK](docs/download-android.svg)](https://github.com/keshria-hacker/JanNetra/actions/runs/51960018924/artifacts/17915779339)
+[![Download Android test APK](docs/download-android.svg)](https://github.com/keshria-hacker/JanNetra/actions/runs/52062944373/artifacts/17956498770)
 
-**Android 8.0+** · Test build 0.5.0 · 14.3 MB APK · GitHub sign-in required
+**Android 8.0+** · Test build 0.6.0 · 14.4 MB APK · GitHub sign-in required
 
 [Try a sample report](docs/ANDROID.md#try-a-complete-report) · [Privacy](#who-can-see-a-report) · [Setup](START_HERE.md) · [What changed](CHANGELOG.md)
 
@@ -22,9 +22,9 @@ JanNetra operates independently of government agencies. Submitting a report does
 
 ## Install on your phone
 
-1. Sign in to GitHub in your browser and tap [Download Android test APK](https://github.com/keshria-hacker/JanNetra/actions/runs/51960018924/artifacts/17915779339). The APK downloads directly.
+1. Sign in to GitHub in your browser and tap [Download Android test APK](https://github.com/keshria-hacker/JanNetra/actions/runs/52062944373/artifacts/17956498770). The APK downloads directly.
 2. Open `JanNetra-Android-Test.apk` in **Downloads** and tap **Install**. If Android asks, allow installs from that browser or file manager. You can switch the permission off afterward.
-3. Open **JanNetra**. Choose a default area or tap **Skip for now**, then tap **Start**.
+3. Open **JanNetra** and tap **Start**. You can choose an area and change your public name later. Open **Guide** at the top of the screen whenever you need help.
 
 GitHub sign-in is only for the download. This APK is configured to connect to the Render test server over Wi-Fi or mobile data. No QR code or computer is needed.
 
@@ -33,21 +33,31 @@ GitHub sign-in is only for the download. This APK is configured to connect to th
 <details>
 <summary>Verify the download or find a newer build</summary>
 
-This is a debug-signed test APK. Its [GitHub build](https://github.com/keshria-hacker/JanNetra/actions/runs/51960018924) recorded this SHA-256 checksum for the file linked above.
+This is a debug-signed test APK. Its [GitHub build](https://github.com/keshria-hacker/JanNetra/actions/runs/52062944373) recorded this SHA-256 checksum for the file linked above.
 
 ```text
-33a990363d78d2c4667900a18df2c326c736d36188030d119a660f53c77701e0
+a88c6ca07becd23eec675e5d109c4b019e09928c04df73688e0119c5847693c1
 ```
 
-GitHub schedules this test download to expire on March 26, 2027. If the link stops working, open [builds from main](https://github.com/keshria-hacker/JanNetra/actions/workflows/build.yml?query=branch%3Amain), select a successful build and tap **JanNetra-Android-Test.apk** under **Artifacts**. Each build has its own checksum and may use a different signing key.
+GitHub schedules this test download to expire on March 27, 2027. If the link stops working, open [builds from main](https://github.com/keshria-hacker/JanNetra/actions/workflows/build.yml?query=branch%3Amain), select a successful build and tap **JanNetra-Android-Test.apk** under **Artifacts**. Each build has its own checksum and may use a different signing key.
 
 </details>
 
 ## Try a fictional report
 
-1. Open **Report**, choose **Public works** (or **Other** on an older server) and select **No specific area**. Use [this fictional example](docs/ANDROID.md#try-a-complete-report). Skip the photo.
-2. Tap **Review before sending**. Read the text as if it were already public. Confirm the privacy check and tap **Send report** once.
-3. Look for the report number under **You → My reports**. Check **Alerts** for updates. If the connection drops, check your history before trying again.
+<p>
+  <img src="docs/preview/welcome.png" width="30%" alt="Welcome and privacy limits in English">
+  <img src="docs/preview/report.png" width="30%" alt="Step 1 asks for a topic, time and description">
+  <img src="docs/preview/welcome-hi.png" width="30%" alt="Hindi welcome screen in dark mode">
+</p>
+
+*Android 0.6.0 previews from a simulated device. The app follows your phone’s language and supports English and Hindi.*
+
+1. Tap **New report** on Feed. Choose a topic and time, then describe [this fictional example](docs/ANDROID.md#try-a-complete-report).
+2. Tap **Continue to details**. Choose **No specific area** and skip the other optional fields.
+3. Tap **Review before sending**. Check what could become public, confirm the privacy check and tap **Send report** once.
+
+Open **My reports** on Feed to see the decision. If the connection drops, check your history before trying again.
 
 | If you see | What it means |
 | --- | --- |
@@ -57,12 +67,13 @@ GitHub schedules this test download to expire on March 26, 2027. If the link sto
 
 You can withdraw your report. Withdrawal removes it from the service and queues the photo for deletion. Copies others saved can remain.
 
-## What you can test in 0.5.0
+## What you can test in 0.6.0
 
-- Use the **Report** screen in English or Hindi. Choose an area or leave it out. The app requests no GPS access. With the matching server, search 249 countries and territories and choose from 162 currency codes.
+- Choose an area or leave it out. The app requests no GPS access. With the matching server, search 249 countries and territories and choose from 162 currency codes.
 - **Prepare a photo** by covering identifying details on the upload copy. Check it yourself before sending.
 - **Follow a report** through numbered alerts, saved items and review history. Return to a draft while the app is still running.
-- **Explore** public reports by area, category and office. Search the feed and flag concerns for review.
+- **Explore** report counts by area, topic or office. Tap a row to filter Feed. Try **Compact view** to browse without loading photo previews.
+- Open **You → Display and privacy** to change the theme, enlarge text or hide the app when you switch away.
 
 [Android walkthrough and troubleshooting](docs/ANDROID.md) · [What still needs testing](docs/COMMUNITY.md#acceptance-criteria)
 
@@ -80,11 +91,11 @@ The [separate web form](docs/WEB_FORM.md) uses its own database and private trac
 
 ## Connection and updates
 
-**No connection?** Open **You → Server connection** and check for `jannetra-test.onrender.com`. The free service may need time to wake up. Tap **Try again**. The [health check](https://jannetra-test.onrender.com/health) indicates availability. The [area list](https://jannetra-test.onrender.com/v1/places) checks for the newer reporting options.
+**No connection?** Open **You → Connection and updates → Server connection** and check for `jannetra-test.onrender.com`. The free service may need time to wake up. Tap **Try again**. The [health check](https://jannetra-test.onrender.com/health) indicates availability. The [area list](https://jannetra-test.onrender.com/v1/places) checks for the newer reporting options.
 
 **Only seeing the original cities?** Android and the server are updated separately. The app keeps its original choices when it cannot load the full list. The version on GitHub may be newer than the live server.
 
-**How will I get updates?** This download is a temporary GitHub Actions build. **You → App updates → Check GitHub for updates** looks for compatible [GitHub Releases](https://github.com/keshria-hacker/JanNetra/releases). It will not offer every test build. Android asks you to confirm installation.
+**How will I get updates?** This download is a temporary GitHub Actions build. **You → Connection and updates → App updates → Check GitHub for updates** looks for compatible [GitHub Releases](https://github.com/keshria-hacker/JanNetra/releases). It will not offer every test build. Android asks you to confirm installation.
 
 ## Help JanNetra reach public testing
 

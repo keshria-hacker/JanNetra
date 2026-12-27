@@ -2,7 +2,7 @@
 
 **Just want the app?** [Install the Android test APK](README.md#install-on-your-phone) and [try a fictional report](docs/ANDROID.md#try-a-complete-report). No developer tools, QR code or computer are required for that path.
 
-These instructions describe the 0.5.0 source on [main](https://github.com/keshria-hacker/JanNetra/tree/main). Start with a clean checkout or extract the entire archive to a private, writable directory. Keep secrets out of source control. Use fictional reports and sample photos throughout.
+These instructions describe Android 0.6.0 with server 0.5.0. Start with a clean checkout or extract the entire archive to a private, writable directory. Keep secrets out of source control. Use fictional reports and sample photos throughout.
 
 ## Choose a setup
 

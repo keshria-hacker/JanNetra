@@ -2,7 +2,17 @@
 
 These entries describe changes in the source. A version listed here may not be deployed or available as a signed GitHub Release. [Test installation](README.md#install-on-your-phone) · [Server checks](docs/CLOUD.md#match-the-server-to-the-app)
 
-## Unreleased documentation
+## 0.6.0 · Android test build
+
+Android version code 9. Works with server 0.5.0. No server, permission or database changes.
+
+- Start without choosing an area. Find a guide, an example and shortcuts to new and existing reports.
+- Choose a topic and time, add optional details, then check visibility, the photo and privacy settings. Return to earlier steps without losing a draft while the app remains open.
+- Browse a compact feed, search with localized area and topic names, compare counts by group and see a report’s current status.
+- Use a navigation rail on wider screens, larger labels, light and dark themes and grouped settings in English and Hindi.
+- Fixed a startup crash when the sample feed finished loading immediately.
+
+## Documentation updates after 0.5.0
 
 - Added a fictional reporting exercise, moderator walkthrough, privacy limits and public launch requirements.
 - Explained the need for [funding and practical support](docs/SUPPORT.md), how to contribute and how to request a private security contact.
