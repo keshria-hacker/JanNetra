@@ -126,6 +126,16 @@ const p3 = await user(), ph = await upload(p3), withPhoto = (await post(p3, { me
 await j('POST', `/admin/reports/${withPhoto.id}`, { hidden: 1 }, null, { 'x-admin-key': 'adm' });
 assert.equal((await fetch(base + withPhoto.photoUrl)).status, 404);
 assert.equal((await fetch(base + withPhoto.photoUrl, { headers: { 'x-admin-key': 'adm' } })).status, 200);
+const adminLogin = await app.inject({ method:'POST', url:'/admin/session', headers:{'x-admin-key':'adm'} });
+assert.equal(adminLogin.statusCode, 200);
+assert.equal(adminLogin.headers['cache-control'], 'no-store');
+assert.equal(adminLogin.headers['set-cookie'], undefined);
+const deskHeaders = { 'x-admin-session': adminLogin.json().token };
+const photoAccess = () => fetch(base + withPhoto.photoUrl, { headers:deskHeaders });
+assert.equal((await photoAccess()).status, 200);
+assert.equal((await app.inject({method:'DELETE',url:'/admin/session',headers:deskHeaders})).statusCode, 204);
+assert.equal((await photoAccess()).status, 404);
+ok('a locked desk loses access to private evidence');
 assert.equal((await j('GET', `/v1/reports/${withPhoto.id}/comments`, null, p2.accessToken)).s, 404); ok('taken-down content is not served');
 
 await j('POST', `/admin/reports/${withPhoto.id}`, { hidden: 0 }, null, { 'x-admin-key': 'adm' });
@@ -149,6 +159,33 @@ const codes = [];
 for (let i = 0; i < 4; i++) codes.push((await q.inject({ method: 'POST', url: '/v1/auth/anonymous', headers: { authorization: `Bearer fake${i}` } })).statusCode);
 assert.deepEqual(codes, [201, 201, 201, 429]); ok('sign-up limit cannot be dodged with fake headers');
 await q.close();
+
+async function checkDesk() {
+  const desk = await build({ DB_FILE: dir + '/desk.db', UPLOAD_DIR: dir + '/desk', ADMIN_KEY: randomUUID() });
+  const page = await desk.inject('/admin');
+  assert.match(page.headers['content-security-policy'], /manifest-src 'self'/);
+  assert.equal(page.headers['cache-control'], 'no-store');
+  const manifest = (await desk.inject('/admin/manifest.webmanifest')).json();
+  assert.equal(manifest.start_url, '/admin');
+  assert.equal(manifest.scope, '/admin');
+  assert.equal(manifest.display, 'standalone');
+  for (const {src, sizes} of manifest.icons) {
+    const icon = await desk.inject(src);
+    assert.equal(icon.headers['content-type'], 'image/png');
+    const {width, height} = await sharp(icon.rawPayload).metadata();
+    assert.equal(width + 'x' + height, sizes);
+  }
+  for (const file of ['style.css','panel.js','session.js','review.js','icon.svg','desk.svg']) {
+    assert.equal((await desk.inject('/admin/'+file)).statusCode, 200);
+  }
+  for (let i = 0; i < 11; i++) {
+    const r = await desk.inject({ method:'POST', url:'/admin/session' });
+    assert.equal(r.statusCode, i < 10 ? 403 : 429);
+  }
+  await desk.close();
+}
+await checkDesk();
+ok('installable desk assets, no-store and sign-in rate limit');
 
 const held = await build({ DB_FILE: dir + '/held.db', UPLOAD_DIR: dir + '/held', ADMIN_KEY: 'admin' });
 const createUser = async () => (await held.inject({ method:'POST', url:'/v1/auth/anonymous' })).json();
@@ -234,7 +271,18 @@ const published = (await held.inject({url:'/v1/reports/1',headers:asUser(bob)}))
 assert.equal(published.id,1);
 for (const field of ['appeal','reason','review_reason','revision']) assert.ok(!(field in published));
 ok('private decisions, one second review, concurrency, stale edits and public field separation');
-assert.equal((await held.inject({method:'POST',url:'/admin/reports/1/ban',headers:team})).statusCode,200);
+const login = await held.inject({method:'POST',url:'/admin/session',headers:team});
+const reviewer = { 'x-admin-session':login.json().token };
+const sessionPost = (url, payload) => held.inject({method:'POST',url,headers:reviewer,payload});
+const visibleRevision = (await current()).revision;
+assert.equal((await held.inject({url:'/admin/queue', headers:reviewer})).statusCode, 200);
+assert.equal((await sessionPost('/admin/reports/1', {hidden:1})).statusCode, 409);
+assert.equal((await sessionPost('/admin/reports/1', {revision:visibleRevision,hidden:1})).statusCode, 400);
+assert.equal((await sessionPost('/admin/users/1/ban', {})).statusCode, 403);
+assert.equal((await sessionPost('/admin/reports/1/ban', {revision:visibleRevision-1})).statusCode, 409);
+assert.equal((await queue('visible')).length, 1);
+assert.equal((await sessionPost('/admin/reports/1/ban', {revision:visibleRevision})).statusCode, 200);
+ok('desk decisions and account bans require the current revision');
 assert.equal((await change({ hidden:0 })).statusCode,409);
 assert.equal((await queue('visible')).length,0);
 await held.close();

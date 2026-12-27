@@ -10,7 +10,7 @@ The Android client sends reports to a Node.js Fastify service. The same process 
 | --- | --- | --- |
 | Community records | SQLite with WAL | PostgreSQL in the private `jannetra` schema |
 | JPEG uploads | Files in `uploads/` | Private Supabase Storage bucket |
-| Report review | Browser at `/admin` | Same panel with restricted operator access required before public launch |
+| Report review | [Browser or installed web app](ADMIN.md) at `/admin` | Same panel with restricted operator access required before public launch |
 | Alerts | Stored per account | Same API. No background push service is configured. |
 
 The free Render Blueprint still defaults to instance-local files. Review [storage and recovery](CLOUD.md#persistent-storage) before any redeploy. For API tests, run `npm ci` and `npm test` in [server/](../server/).
@@ -52,7 +52,7 @@ Use HTTPS outside local debug testing. Send JSON unless the route accepts a mult
 
 - **Public** — `/health`, `/v1/places`, `/v1/release`, the two authentication routes, the admin page and its static assets. The refresh request requires its own secret. A visible report's JPEG can be fetched without a token.
 - **Community account** — Send `Authorization: Bearer <accessToken>` for the remaining `/v1/` routes. Public feed visibility means any community account can retrieve the item.
-- **Moderation** — Admin data and action routes require `x-admin-key`. A hidden image also requires that key. Never include credentials in URLs.
+- **Moderation** — The desk exchanges `x-admin-key` for an in-memory `x-admin-session` token. Data routes and hidden evidence accept either credential unless otherwise stated. Sessions last at most 30 minutes, cannot renew and are invalidated on process restart. The server keeps at most 128 active session digests in memory and evicts the oldest when full. Never include credentials in URLs.
 
 | Method and path | What it does |
 |---|---|
@@ -73,19 +73,21 @@ Use HTTPS outside local debug testing. Send JSON unless the route accepts a mult
 | GET, POST /v1/reports/{id}/comments | Read up to 200 in ID order. Send `text` of 1–300 characters when comments are enabled. |
 | POST /v1/reports/{id}/flag | Report abuse. Only unreviewed reports can be auto-hidden at the configured age and count thresholds |
 | POST /v1/media (multipart "file") | Upload a JPEG. Returns mediaId, sha256 |
-| GET /media/{id}.jpg | Public for visible reports only. Hidden photos require the admin key. Unattached photos are inaccessible. |
+| GET /media/{id}.jpg | Public for visible reports only. Hidden photos require moderator access. Unattached photos are inaccessible. |
 | GET /v1/alerts | Latest 50 alerts with text and createdAt. Android tracks read state locally. |
 | GET /v1/stats | Totals, cities, categories, offices |
 | GET /v1/stream | Server-sent events for `report` and `confirm` |
 | GET /health | Public readiness check, HTTP 503 if database or storage is unavailable |
 | GET /v1/release | Public Android version code and GitHub release tag |
 | GET /admin/health | Authenticated database and photo storage status, deployment settings and update tag |
-| GET /admin | Moderation web page |
-| GET /admin/counts | Totals for needs review, second reviews, flagged and published. Counts overlap. Requires x-admin-key. |
-| GET /admin/queue | Up to 25 rows by descending ID. Use show=todo, appeals, flagged, visible, hidden or all and before=ID. An optional id=ID narrows the selected view. Requires x-admin-key. |
-| POST /admin/reports/{id} {revision, status 0-3, hidden 0/1, officialResponse, reason} | Production and Render test require the current revision. Hiding requires a private reason (privacy, details, duplicate, scope or safety). Omit reason when publishing or saving details. Saving details alone leaves a second review pending. Publication, hiding or banning the author closes it. Publication clears the reason. |
-| POST /admin/reports/{id}/ban | Ban via report without disclosing the account ID |
-| POST /admin/users/{id}/ban | Ban the account and hide its reports |
+| GET /admin | Installable review desk. Manifest and icons are public static assets. |
+| POST /admin/session | Requires `x-admin-key`. Returns an opaque token and lifetime in milliseconds. Limited to 10 requests per minute per IP. |
+| DELETE /admin/session | Revokes the presented `x-admin-session` token. Returns 204 even when already invalid. |
+| GET /admin/counts | Totals for needs review, second reviews, flagged and published. Counts overlap. Requires moderator access. |
+| GET /admin/queue | Up to 25 rows by descending ID. Use show=todo, appeals, flagged, visible, hidden or all and before=ID. An optional id=ID narrows the selected view. Requires moderator access. |
+| POST /admin/reports/{id} {revision, status 0-3, hidden 0/1, officialResponse, reason} | Desk sessions, production and Render test require the current revision. Hiding requires a private reason (privacy, details, duplicate, scope or safety). Omit reason when publishing or saving details. Saving details alone leaves a second review pending. Publication, hiding or banning the author closes it. Publication clears the reason. |
+| POST /admin/reports/{id}/ban {revision} | Ban via report without disclosing the account ID. Desk sessions, production and Render test require the current revision. |
+| POST /admin/users/{id}/ban | Ban the account and hide its reports. Requires the admin key. Desk sessions cannot use this direct account route. |
 
 ### Example submission
 

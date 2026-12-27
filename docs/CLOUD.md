@@ -26,7 +26,7 @@ The template uses `server/`, Node.js 24, `npm ci --omit=dev`, `node server.js` a
 
 1. On the expected hostname, check [health](https://jannetra-test.onrender.com/health) and [reporting options](https://jannetra-test.onrender.com/v1/places). These links target the shared test host. Substitute your own hostname if different. A sleeping service may take time to respond.
 2. With `RENDER_TEST=1`, health should include `"ok":true` and `"service":"jannetra-test"`. A healthy response does not report a commit or guarantee persistence. The 0.5.0 catalog has 249 regions and 162 currency codes. A missing catalog warrants checking the hostname, deployment revision and routing.
-3. Open `/admin` on a trusted device and inspect **Deployment checks**. Verify review-first mode, database, storage and update settings. Use the [fictional pilot](COMMUNITY.md#pilot-walkthrough) before sharing a build.
+3. Open `/admin` on a trusted device and open **Status** or **Connected** to see the [server checks](ADMIN.md#if-something-goes-wrong). Verify review-first mode, database, storage and update settings. Use the [fictional pilot](COMMUNITY.md#pilot-walkthrough) before sharing a build.
 
 ## Persistent storage
 
@@ -67,7 +67,7 @@ The destination tables must be empty. Interrupted copies can leave private bucke
 
 - After securing any snapshot, configure the environment on the Render **web service**. Avoid triggering a deploy of the old SQLite-only code with new credentials. Deploy the new server code and settings together. A separate staging service can be used if your free quota permits it.
 - At startup PostgreSQL runs pending files in `server/migrations/` under a transaction and advisory lock. Applied files are checksummed. Add a new numbered SQL file for later changes. Editing an applied file stops startup. A failed migration rolls back. This applies to schema upgrades, while the one-time SQLite import requires the snapshot in step 2.
-- Check `/health`, then sign in at `/admin`. The panel should show **PostgreSQL connected** and **Supabase connected**. A successful health response alone does not confirm which providers are selected.
+- Check `/health`, then sign in at `/admin`. Open the server checks. The panel should show **PostgreSQL connected** and **Supabase connected**. A successful health response alone does not confirm which providers are selected.
 - Submit a fictional test report and a sample photo. Confirm the photo stays private until publication. Publish, restart the test service and check the same account, report and photo. Test removal as well.
 - Keep review-first mode enabled. Before inviting real users, restrict the admin panel with individual accounts and MFA, complete a privacy review and test encrypted off-site backups of both the database and objects. The local backup script only covers local SQLite and files.
 

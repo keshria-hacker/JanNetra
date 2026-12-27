@@ -94,6 +94,10 @@ We welcome help with hosting credits, accessibility testing, translation, modera
 - [Report a bug or contribute](CONTRIBUTING.md)
 - [What to do about a security concern](SECURITY.md)
 
+## JanNetra Admin
+
+Authorized moderators can [install the review desk on a phone or computer](docs/ADMIN.md) once the updated server is deployed. The desk opens separately from the public app and needs a connection. Use a trusted device and fictional reports only.
+
 ## Project guides
 
 | I want to… | Start here |
