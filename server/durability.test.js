@@ -95,7 +95,7 @@ test('automatic migration, recovery and SQLite snapshot import', { skip: !proces
   dest = await openStore(env);
   t.after(() => dest.close());
   await assert.rejects(importSnapshot(file,srcPhotos,dest,destPhotos), /empty/);
-  assert.equal((await dest.get('SELECT count(*) n FROM schema_migrations')).n,3);
+  assert.equal((await dest.get('SELECT count(*) n FROM schema_migrations')).n,4);
   assert.equal((await dest.get("SELECT nextval('reports_id_seq') AS n")).n,43);
   await assert.rejects(dest.transaction(async () => {
     await dest.run('DELETE FROM reports');

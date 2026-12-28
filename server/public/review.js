@@ -21,6 +21,7 @@ function button(text, handler, cls = '') {
 }
 
 export function state(report) {
+  if (report.privateOnly) return report.reviewed ? 'Reviewed privately' : 'Reviewers only';
   if (report.appeal === 1) return 'Second review';
   if (!report.hidden) return 'Published';
   return report.reviewed ? 'Hidden' : 'Private';
@@ -48,11 +49,14 @@ export function review(report, onSave) {
   box.append(heading, title, element('p', [area, report.office, amount].filter(Boolean).join(' · '), 'meta'),
     element('p', report.body, 'story'));
   const info = element('p', report.confirmations + ' confirmations · ' + report.flags + ' flags', 'hint');
-  box.append(info);
+  if (report.privateOnly) {
+    box.append(element('p', 'The author chose reviewers only. Keep the text and photo private. Recording an outcome does not verify the claim.', 'notice'));
+  } else box.append(info);
+  const choices = report.privateOnly ? [['recorded', 'Reviewed privately'], ...reasons] : reasons;
   if (report.appeal === 1) {
     box.append(element('p', 'Review this independently. Publishing or keeping it hidden completes the second review.', 'notice'));
   }
-  const previous = reasons.find(([code]) => code === report.reason);
+  const previous = choices.find(([code]) => code === report.reason);
   if (previous) box.append(element('p', 'Private reason · ' + previous[1], 'hint'));
 
   let inspected = !report.photoUrl;
@@ -60,7 +64,7 @@ export function review(report, onSave) {
   publish.disabled = !inspected;
   if (report.photoUrl) {
     const evidence = element('div', '', 'evidence');
-    const hint = element('p', 'Inspect the photo to enable publication.', 'hint');
+    const hint = element('p', report.privateOnly ? 'For private review only.' : 'Inspect the photo to enable publication.', 'hint');
     hint.setAttribute('role', 'status');
     const view = button('View evidence photo', async () => {
       view.disabled = true;
@@ -73,6 +77,7 @@ export function review(report, onSave) {
         photoUrl = image.src = URL.createObjectURL(file);
         await image.decode();
         if (!box.isConnected) return;
+        if (report.privateOnly) return evidence.replaceChildren(image);
         const check = element('input');
         check.type = 'checkbox';
         check.onchange = () => {
@@ -86,7 +91,7 @@ export function review(report, onSave) {
         if (!box.isConnected) return;
         if (photoUrl) URL.revokeObjectURL(photoUrl);
         photoUrl = null;
-        hint.textContent = 'Photo unavailable. Try again before publishing.';
+        hint.textContent = 'Photo unavailable. Try again.';
         view.disabled = false;
       }
     });
@@ -129,15 +134,20 @@ export function review(report, onSave) {
   const ban = element('details');
   ban.append(element('summary', 'Account actions'), button('Ban author', () => decide('ban'), 'danger'));
   const controls = element('div', '', 'controls');
-  controls.append(button(report.hidden ? 'Keep hidden' : 'Hide', () => decide('hide')), publish);
-  box.append(editor, ban, controls);
+  const hideLabel = report.privateOnly ? 'Record outcome' : report.hidden ? 'Keep hidden' : 'Hide';
+  controls.append(button(hideLabel, () => decide('hide'), report.privateOnly ? 'primary' : ''));
+  if (!report.privateOnly) {
+    controls.append(publish);
+    box.append(editor);
+  }
+  box.append(ban, controls);
   $('detail').append(box);
 
   function decide(kind) {
     if (!navigator.onLine || (kind === 'publish' && !inspected)) return;
     const dialog = $('decision');
     const form = element('form');
-    const labels = { publish: publish.textContent, hide: report.hidden ? 'Keep hidden' : 'Hide',
+    const labels = { publish: publish.textContent, hide: hideLabel,
       details: 'Save details', ban: 'Ban author' };
     const h = element('h2', labels[kind] + ' · #' + report.id);
     h.id = 'decisionTitle';
@@ -155,14 +165,16 @@ export function review(report, onSave) {
       confirm.append(number);
       form.append(confirm);
     } else {
-      data.status = status.selectedIndex;
-      data.officialResponse = note.value;
+      if (!report.privateOnly) {
+        data.status = status.selectedIndex;
+        data.officialResponse = note.value;
+      }
       if (kind === 'hide') {
         data.hidden = 1;
-        const label = element('label', 'Reason for keeping private');
+        const label = element('label', report.privateOnly ? 'Outcome for the author' : 'Reason for keeping private');
         reason.required = true;
         reason.add(new Option('Choose a reason', ''));
-        for (const [code, text] of reasons) reason.add(new Option(text, code));
+        for (const [code, text] of choices) reason.add(new Option(text, code));
         reason.value = report.reason || '';
         label.append(reason);
         form.append(label, element('p', 'Only the author and moderators see the reason. This clears flags and closes any second review.'));
@@ -177,7 +189,7 @@ export function review(report, onSave) {
         label.append(check, 'I checked the report and response for identifying details.');
         form.append(label);
       } else form.append(element('p', 'Visibility stays unchanged. A published report’s response is public. Flags and second reviews stay open.'));
-      form.append(element('p', 'Status · ' + statuses[data.status], 'hint'));
+      if (!report.privateOnly) form.append(element('p', 'Status · ' + statuses[data.status], 'hint'));
       if (note.value.trim()) form.append(element('p', 'Official response · ' + note.value, 'story'));
       else if (report.officialResponse) form.append(element('p', 'The existing response will be removed.'));
     }

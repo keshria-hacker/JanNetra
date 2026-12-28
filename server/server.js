@@ -187,7 +187,9 @@ export async function build(env = process.env) {
   });
   // Never return a private narrative, photo URL, alias or account identifier here.
   app.get('/v1/me/reports', A, async req =>
-    db.all('SELECT id,city,category,status,hidden,reviewed,revision,appeal,review_reason AS reason FROM reports WHERE user_id=? ORDER BY id DESC LIMIT 50', req.me.id));
+    (await db.all(`SELECT id,city,category,status,hidden,reviewed,revision,appeal,private_only,review_reason AS reason
+      FROM reports WHERE user_id=? ORDER BY id DESC LIMIT 50`, req.me.id))
+      .map(({ private_only, ...row }) => private_only ? { ...row, privateOnly: true } : row));
   // Only an owner can requeue a hidden decision, once. The compare-and-set also
   // protects against a concurrent publication or two phones retrying together.
   app.post('/v1/me/reports/:id/appeal', A, async (req, reply) => {
@@ -197,7 +199,7 @@ export async function build(env = process.env) {
         Object.keys(req.body).length !== 1) return reply.code(400).send({ error: 'bad_review_request' });
     const accepted = await db.transaction(async () => {
       const result = await db.run(`UPDATE reports SET appeal=1,revision=revision+1
-        WHERE id=? AND user_id=? AND hidden=1 AND reviewed=1 AND appeal=0 AND revision=?`,
+        WHERE id=? AND user_id=? AND hidden=1 AND reviewed=1 AND private_only=0 AND appeal=0 AND revision=?`,
         id, req.me.id, revision);
       if (!result.changes) return false;
       await alert(req.me.id, 'Report #' + id + ' is awaiting a second review.');
@@ -314,7 +316,11 @@ export async function build(env = process.env) {
     return r ? view(r, req.me.id) : reply.code(404).send({ error: 'not_found' });
   });
 
-  app.post('/v1/reports', { ...A, config: { rateLimit: perUser(Number(env.REPORTS_PER_HOUR || 10)) } }, async (req, reply) => {
+  const createReport = privateOnly => async (req, reply) => {
+    const pending = privateOnly || hold;
+    // Do not silently discard a caller's audience choice on the wrong endpoint.
+    if (Object.hasOwn(req.body || {}, 'privateOnly'))
+      return reply.code(400).send({ error: 'choose_report_route' });
     const b = req.body || {};
     const body = typeof b.body === 'string' ? b.body.trim() : '';
     if (['mediaId', 'amount', 'office'].some(key => b[key] != null && typeof b[key] !== 'string'))
@@ -340,6 +346,8 @@ export async function build(env = process.env) {
       if (!user || user.banned) throw Object.assign(new Error('Unavailable account'), { statusCode: 403 });
       if (b.requestId) {
         const prior = await db.get(`${baseSelect} WHERE r.user_id=@me AND r.request_id=@key`, { me: req.me.id, key: b.requestId });
+        if (prior && Boolean(prior.private_only) !== privateOnly)
+          throw Object.assign(new Error('Audience changed'), { statusCode: 409 });
         if (prior) return { row: prior, replay: true };
       }
       let mediaId = null, evidenceHash = null;
@@ -350,17 +358,20 @@ export async function build(env = process.env) {
         mediaId = m.id;
         evidenceHash = m.sha256;
       }
-      const info = await db.get(`INSERT INTO reports(user_id,alias,city,category,when_text,title,body,office,amount,media_id,evidence_hash,comments_open,created_at,hidden,request_id)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id`, req.me.id, b.freshAlias === true ? makeAlias() : req.me.alias, b.city, b.category, b.whenText, title, body,
+      const info = await db.get(`INSERT INTO reports(user_id,alias,city,category,when_text,title,body,office,amount,media_id,evidence_hash,comments_open,created_at,hidden,private_only,request_id)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id`, req.me.id, privateOnly || b.freshAlias === true ? makeAlias() : req.me.alias, b.city, b.category, b.whenText, title, body,
         b.office ? String(b.office).slice(0, 80) : null, amount, mediaId,
-        evidenceHash, b.commentsOpen === false ? 0 : 1, Date.now(), Number(hold), b.requestId ?? null);
-      await alert(req.me.id, 'Report #' + info.id + (hold ? ' is private pending review.' : ' is now public.'));
+        evidenceHash, privateOnly || b.commentsOpen === false ? 0 : 1, Date.now(), Number(pending), Number(privateOnly), b.requestId ?? null);
+      await alert(req.me.id, 'Report #' + info.id + (pending ? ' is private pending review.' : ' is now public.'));
       return { row: await db.get(`${baseSelect} WHERE r.id=@id`, { id: info.id, me: req.me.id }) };
     });
     if (replay) return view(r, req.me.id);
-    if (!hold) push('report', { id: r.id, city: r.city });
+    if (!pending) push('report', { id: r.id, city: r.city });
     return reply.code(201).send(view(r, req.me.id));
-  });
+  };
+  const reportOptions = () => ({ ...A, config: { rateLimit: perUser(Number(env.REPORTS_PER_HOUR || 10)) } });
+  app.post('/v1/reports', reportOptions(), createReport(false));
+  app.post('/v1/private-reports', reportOptions(), createReport(true));
 
   app.post('/v1/reports/:id/confirm', A, async (req, reply) => {
     const result = await db.transaction(async () => {
@@ -478,7 +489,7 @@ export async function build(env = process.env) {
   const team = { preHandler: admin, config: { rateLimit: { max: 90, timeWindow: '1 minute' } } };
   const filters = new Map([
     ['todo', '(reviewed=0 OR flags>0 OR appeal=1)'], ['appeals', 'appeal=1'], ['flagged', 'flags>0'],
-    ['hidden', 'hidden=1'], ['visible', 'hidden=0'], ['all', '1=1'],
+    ['restricted', 'private_only=1'], ['hidden', 'hidden=1'], ['visible', 'hidden=0'], ['all', '1=1'],
   ]);
   app.get('/admin/counts', team, async () => db.get(`SELECT
     COUNT(CASE WHEN reviewed=0 OR flags>0 OR appeal=1 THEN 1 END) todo,
@@ -494,11 +505,11 @@ export async function build(env = process.env) {
     if (!filter || !Number.isSafeInteger(cursor) || cursor <= 0)
       return reply.code(400).send({ error: 'bad_filter' });
     return (await db.all(`SELECT id, revision, city, category, body, office, amount, status, confirmations,
-      flags, hidden, reviewed, appeal, review_reason AS reason, official_response "officialResponse", media_id "mediaId",
+      flags, hidden, reviewed, appeal, private_only, review_reason AS reason, official_response "officialResponse", media_id "mediaId",
       ${db.pg ? "to_char(to_timestamp(created_at / 1000) AT TIME ZONE 'UTC','YYYY-MM-DD')" : "date(created_at / 1000, 'unixepoch')"} AS "day"
       FROM reports WHERE ${filter} AND id < ? ${reportId ? 'AND id=?' : ''} ORDER BY id DESC LIMIT 25`,
     cursor, ...(reportId ? [reportId] : [])))
-      .map(({ mediaId, ...r }) => ({ ...r, photoUrl: mediaId ? `/media/${mediaId}.jpg` : null }));
+      .map(({ mediaId, private_only, ...r }) => ({ ...r, privateOnly: !!private_only, photoUrl: mediaId ? `/media/${mediaId}.jpg` : null }));
   });
 
   const reasons = new Set(['privacy','details','duplicate','scope','safety']);
@@ -524,12 +535,14 @@ export async function build(env = process.env) {
       await db.run('UPDATE reports SET official_response=? WHERE id=?', officialResponse.trim() || null, r.id);
   });
   app.post('/admin/reports/:id', team, async (req, reply) => {
-    const r = await db.get('SELECT id,user_id,city,hidden,status,revision,appeal,reviewed,review_reason FROM reports WHERE id=?', req.params.id);
+    const r = await db.get('SELECT id,user_id,city,hidden,private_only,status,revision,appeal,reviewed,review_reason FROM reports WHERE id=?', req.params.id);
     if (!r) return reply.code(404).send({ error: 'not_found' });
     const { status, hidden, officialResponse, revision } = req.body || {};
+    if (r.private_only && (hidden !== 1 || status !== undefined || officialResponse !== undefined || !req.body.reason))
+      return reply.code(400).send({ error: 'reviewers_only' });
     if ((revisionRequired(req) || revision !== undefined || r.appeal === 1 || req.body?.reason !== undefined) && r.revision !== revision)
       return reply.code(409).send({ error: 'stale_review' });
-    if ((req.body?.reason !== undefined && (hidden !== 1 || !reasons.has(req.body.reason))) ||
+    if ((req.body?.reason !== undefined && (hidden !== 1 || (!reasons.has(req.body.reason) && !(r.private_only && req.body.reason === 'recorded')))) ||
         ((revisionRequired(req) || r.appeal === 1) && hidden === 1 && !req.body.reason))
       return reply.code(400).send({ error: 'bad_reason' });
     if ((status === undefined && hidden === undefined && officialResponse === undefined) ||
@@ -565,7 +578,7 @@ export async function build(env = process.env) {
   });
 
   const health = monitor(db, photos);
-  app.get('/v1/places', async () => ({ ...places, categories: CATEGORIES, whenOptions: WHEN }));
+  app.get('/v1/places', async () => ({ ...places, privateReports: true, categories: CATEGORIES, whenOptions: WHEN }));
   app.get('/v1/release', async () => ({ versionCode, tag }));
   app.get('/admin/health', team, async () => ({
     ...await health.check(),
