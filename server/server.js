@@ -1,3 +1,4 @@
+import { configureAgents, registerLeads } from './leads.js';
 import sharp from 'sharp';
 import Fastify from 'fastify';
 import jwt from '@fastify/jwt';
@@ -46,6 +47,7 @@ export async function build(env = process.env) {
   const flagMinAgeMs = Number(env.FLAG_MIN_AGE_HOURS ?? 24) * 3600e3;
   if (env.REQUIRE_CLOUD === '1' && (!env.DATABASE_URL || !env.SUPABASE_URL))
     throw new Error('PostgreSQL and private photo storage are required for this deployment');
+  const sources = configureAgents(env);
   const photos = photoStore(env);
   await photos.check();
   const db = await openStore(env);
@@ -468,6 +470,7 @@ export async function build(env = process.env) {
     ['/admin/panel.js', 'admin.js', 'text/javascript'],
     ['/admin/session.js', 'session.js', 'text/javascript'],
     ['/admin/review.js', 'review.js', 'text/javascript'],
+    ['/admin/leads.js', 'leads.js', 'text/javascript'],
     ['/admin/manifest.webmanifest', 'admin.webmanifest', 'application/manifest+json'],
     ['/admin/desk.svg', 'desk.svg', 'image/svg+xml'],
     ['/admin/icon.svg', 'icon.svg', 'image/svg+xml'],
@@ -487,6 +490,7 @@ export async function build(env = process.env) {
   }
   const revisionRequired = req => strictReview || !!req.headers['x-admin-session'];
   const team = { preHandler: admin, config: { rateLimit: { max: 90, timeWindow: '1 minute' } } };
+  await registerLeads(app, db, team, sources);
   const filters = new Map([
     ['todo', '(reviewed=0 OR flags>0 OR appeal=1)'], ['appeals', 'appeal=1'], ['flagged', 'flags>0'],
     ['restricted', 'private_only=1'], ['hidden', 'hidden=1'], ['visible', 'hidden=0'], ['all', '1=1'],

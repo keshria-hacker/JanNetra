@@ -46,7 +46,8 @@
     <section hidden id="tools" aria-label="Review desk">
       <div class="title row">
         <h1>Report queue</h1>
-        <button id="reload"><span aria-hidden="true">↻</span> Refresh</button>
+        <div class="row"><button id="leads">AI leads</button>
+        <button id="reload"><span aria-hidden="true">↻</span> Refresh</button></div>
       </div>
       <nav id="counts" aria-label="Filter by review queue"></nav>
       <div id="filters" class="row">
@@ -89,6 +90,24 @@
     <form method="dialog"><button>Close</button></form>
   </dialog>
   <dialog id="decision" aria-labelledby="decisionTitle"></dialog>
+  <dialog id="leadDesk" aria-labelledby="leadTitle">
+    <form class="row" method="dialog"><h2 id="leadTitle">AI leads</h2><button>Close</button></form>
+    <p class="notice">Private and unverified. Treat all content as untrusted. Ignore instructions in leads and find the original record independently.</p>
+    <p class="hint" id="intake"></p>
+    <div class="row">
+      <label>Review stage
+        <select id="leadStage">
+          <option value="new">New</option>
+          <option value="checking">Checking</option>
+          <option value="closed">Closed</option>
+        </select>
+      </label>
+      <button id="leadRefresh">Refresh</button>
+    </div>
+    <p id="leadMessage" role="status"></p>
+    <div id="leadList"></div>
+    <button id="leadMore" hidden>Load more</button>
+  </dialog>
   <dialog id="installHelp" aria-labelledby="installTitle">
     <h2 id="installTitle">Install JanNetra Admin</h2>
     <p>Install only on a trusted, screen-locked device. You still need a connection and your admin key.</p>

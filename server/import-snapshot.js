@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { openStore } from './store.js';
 import { photoStore } from './photos.js';
 
-const tables = ['users', 'media', 'reports', 'comments', 'alerts', 'confirmations', 'flags'];
+const tables = ['users', 'media', 'reports', 'comments', 'alerts', 'confirmations', 'flags', 'agent_leads'];
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 
 export async function importSnapshot(sourcePath, sourcePhotos, db, destination) {
@@ -44,6 +44,7 @@ export async function importSnapshot(sourcePath, sourcePhotos, db, destination) 
       for (const table of tables) {
         const allowed = await db.all("SELECT column_name FROM information_schema.columns WHERE table_schema='jannetra' AND table_name=?", table);
         const cols = sqlite.pragma('table_info(' + table + ')').map(row => row.name);
+        if (!cols.length && table === 'agent_leads') continue; // Older snapshots
         if (!cols.length || cols.some(name => !allowed.some(c => c.column_name === name)))
           throw new Error('Unsupported source columns in ' + table);
         const sql = 'INSERT INTO ' + table + '(' + cols.join(',') + ') VALUES (' + cols.map(() => '?').join(',') + ')';

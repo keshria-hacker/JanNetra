@@ -1,3 +1,4 @@
+import './leads.js';
 import { $, active, connect, request } from './session.js';
 import { clearReview, element, review, state } from './review.js';
 

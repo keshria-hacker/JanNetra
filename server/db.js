@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import Database from 'better-sqlite3';
 
 export function openDb(file) {
@@ -77,5 +78,6 @@ export function openDb(file) {
     CREATE TRIGGER IF NOT EXISTS recount_flag AFTER DELETE ON flags
       BEGIN UPDATE reports SET flags=max(0, flags-1) WHERE id=OLD.report_id; END;
   `);
+  db.exec(readFileSync(new URL('./migrations/005-leads.sql', import.meta.url), 'utf8'));
   return db;
 }

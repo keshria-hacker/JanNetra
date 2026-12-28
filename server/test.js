@@ -1,3 +1,4 @@
+import { checkLeads } from './lead-tests.js';
 import sharp from 'sharp';
 import { build as createServer } from './server.js';
 import pg from 'pg';
@@ -395,4 +396,7 @@ await cloud.close();
 ok('cloud test health, moderation gate and private defaults');
 ok('review-first visibility, minimized queue, validation and ban');
 
+assert.equal((await app.inject({ method: 'POST', url: '/v1/agent-leads', payload: {} })).statusCode, 404);
+await checkLeads(build, dir);
+ok('opt-in lead inbox, agent isolation, private transitions, data removal, validation and rate limits');
 await app.close(); console.log('\nall server tests passed');
