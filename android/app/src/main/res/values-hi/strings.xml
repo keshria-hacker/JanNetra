@@ -288,7 +288,7 @@
     <string name="welcome_title">भ्रष्टाचार के ख़िलाफ़ आवाज़ उठाएँ</string>
     <string name="welcome_sub">घटना के बारे में लिखें और समीक्षा की स्थिति देखें। नाम, ईमेल या फ़ोन नंबर की ज़रूरत नहीं है।</string>
     <string name="welcome_privacy">शुरू करने से पहले</string>
-    <string name="welcome_risk">समीक्षक आपकी पूरी रिपोर्ट और फ़ोटो प्रकाशित कर सकते हैं। पहचान बताने वाली बातें न लिखें। सेवा आपकी रिपोर्ट को आपके खाते से जोड़ सकती है।</string>
+    <string name="welcome_risk">भेजने से पहले चुनें कि आपकी रिपोर्ट कौन देख सकता है। पहचान बताने वाले विवरण न दें। सर्वर रिपोर्ट को आपके खाते से जोड़ता है।</string>
     <string name="welcome_settings">क्षेत्र चुनें या अपना उपनाम बदलें</string>
     <string name="welcome_later">आप इन्हें बाद में ‘आप’ में बदल सकते हैं।</string>
     <string name="guide">मदद</string>
@@ -297,7 +297,7 @@
     <string name="guide_write">एक अभ्यास रिपोर्ट लिखें</string>
     <string name="guide_write_text">विषय और समय चुनें। नाम, पूरा पता या पहचान बताने वाली फ़ोटो के बिना घटना का वर्णन करें।</string>
     <string name="guide_review">देखें कि क्या सार्वजनिक हो सकता है</string>
-    <string name="guide_review_text">सेवा संचालक रिपोर्ट पढ़ सकते हैं। समीक्षक पूरा विवरण और फ़ोटो प्रकाशित कर सकते हैं। उपनाम से गुमनामी की गारंटी नहीं मिलती।</string>
+    <string name="guide_review_text">संचालक रिपोर्ट पढ़ सकते हैं। प्रकाशन की अनुमति देने पर कोई भी पूरा विवरण और फ़ोटो देख सकता है। उपनाम से गुमनामी की गारंटी नहीं मिलती।</string>
     <string name="guide_track">फ़ैसला देखें</string>
     <string name="guide_track_text">स्थिति के लिए मेरी रिपोर्ट खोलें। छिपी रिपोर्ट की एक और समीक्षा हो सकती है। निजी जानकारी हो तो रिपोर्ट वापस लें।</string>
     <string name="guide_privacy">स्क्रीन की गोपनीयता</string>
@@ -358,4 +358,13 @@
     <string name="choice_month">इस महीने</string>
     <string name="choice_earlier">पहले</string>
     <string name="choice_unknown">पक्का नहीं पता</string>
+    <string name="audience_title">यह रिपोर्ट कौन देख सकता है?</string>
+    <string name="reviewers_only">सिर्फ़ समीक्षक</string>
+    <string name="reviewers_explain">समीक्षक और सर्वर संचालक रिपोर्ट और फ़ोटो देख सकते हैं। ये सार्वजनिक सूची में नहीं दिखेंगे। टिप्पणियाँ बंद रहेंगी।</string>
+    <string name="private_unavailable">अभी निजी रिपोर्ट भेजने की सुविधा उपलब्ध नहीं है। निजी रखना चाहते हैं तो यहीं रुकें और बाद में फिर कोशिश करें।</string>
+    <string name="allow_publish">प्रकाशन की अनुमति दें</string>
+    <string name="group_restricted">सिर्फ़ समीक्षक (%1$d)</string>
+    <string name="restricted_wait">सिर्फ़ समीक्षक · समीक्षा बाकी है</string>
+    <string name="restricted_done">सिर्फ़ समीक्षक · समीक्षा पूरी हुई</string>
+    <string name="reason_recorded">समीक्षक ने रिपोर्ट दर्ज कर ली है। इससे आरोप की पुष्टि नहीं होती।</string>
 </resources>

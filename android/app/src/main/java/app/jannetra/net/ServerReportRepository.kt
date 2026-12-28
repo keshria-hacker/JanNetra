@@ -142,14 +142,14 @@ internal class ServerReportRepository(
                 val file = File(n.photoPath).asRequestBody("image/jpeg".toMediaType())
                 attempt.mediaId = api.upload(MultipartBody.Part.createFormData("file", "photo.jpg", file)).mediaId
             }
-            api.create(
-                CreateReq(
-                    requestId = attempt.id, freshAlias = n.freshAlias,
-                    city = n.city, category = n.category, whenText = n.whenText, body = n.body,
-                    office = n.office.ifBlank { null }, amount = n.amount.ifBlank { null },
-                    mediaId = attempt.mediaId, evidenceHash = n.evidenceHash, commentsOpen = n.commentsOpen,
-                )
+            val body = CreateReq(
+                requestId = attempt.id, freshAlias = n.privateOnly || n.freshAlias,
+                city = n.city, category = n.category, whenText = n.whenText, body = n.body,
+                office = n.office.ifBlank { null }, amount = n.amount.ifBlank { null },
+                mediaId = attempt.mediaId, evidenceHash = n.evidenceHash, commentsOpen = !n.privateOnly && n.commentsOpen,
             )
+            // An older server could ignore a privacy flag in the ordinary payload.
+            if (n.privateOnly) api.createPrivate(body) else api.create(body)
         }
         result.value?.let {
             retry = null

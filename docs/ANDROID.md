@@ -2,7 +2,7 @@
 
 [Install the test APK](../README.md#install-on-your-phone) · [Test server setup](../START_HERE.md) · [Review a report](COMMUNITY.md#moderator-walkthrough)
 
-**Use made-up details only.** These steps describe Android 0.6.0 and server 0.5.0. The test server can lose data. Report text, comments and visible photos can be copied and shared. No one should rely on a test submission for help.
+**Use made-up details only.** These steps describe Android 0.7.0 and server 0.7.0. The test server can lose data. Report text, comments and visible photos can be copied and shared. No one should rely on a test submission for help.
 
 ## Try a complete report
 
@@ -12,7 +12,7 @@ On **Feed**, tap **New report**. Select **Public works** (or **Other** on an old
 
 > In this fictional exercise, a clerk asked me for an extra fee to process a repair request and offered no receipt.
 
-Tap **Continue to details**. Choose **No specific area** and skip the other fields. Tap **Review before sending**. Check the text, confirm the privacy check and send once. Find the number in **Feed → My reports** or **You → My reports**. On a server with review enabled it should first be **Pending**. There is no guaranteed review time. To test publication yourself, use a [local server](../START_HERE.md#run-the-community-server) you control.
+Tap **Continue to details**. Choose **No specific area** and skip the other fields. Tap **Review before sending**. For this publication exercise choose **Allow publication**. Check the text, confirm the privacy check and send once. Find the number in **Feed → My reports** or **You → My reports**. On a server with review enabled it should first be **Pending**. There is no guaranteed review time. To test publication yourself, use a [local server](../START_HERE.md#run-the-community-server) you control.
 
 **A public report number is different from a web tracking code.** A number helps you find a report. It cannot recover your account. Keep [web form](WEB_FORM.md) codes private and use them only on the originating website.
 
@@ -30,14 +30,21 @@ Tap **Continue to details**. Choose **No specific area** and skip the other fiel
 2. **Add details** lets you include an area, office, amount or photo. All are optional. To include a sample photo, tap **Add a photo**. Choose **Cover private details**, drag over faces or number plates and tap **Apply to upload copy**. The original stays unchanged on your phone.
 3. **Check your report** shows what a moderator can publish. Use **Edit description** or **Edit details** to make changes. Check the public name and comments settings. Wait for the photo preview, check for identifying details, tick the confirmation and tap **Send report**.
 
+**Who can see this report?** Choose an audience before sending. Changing the audience clears your privacy confirmation.
+
+- **Reviewers only** keeps the report and photo out of the public feed, even after review. Comments stay off and the server uses a fresh alias. A moderator can record an outcome. There is no appeal for publication. You can still withdraw. If the option is unavailable, stop and retry later. The server may be offline or older than 0.7.0.
+- **Allow publication** lets moderators publish the full original and photo. Check the alias and comments settings. If the server allows immediate posting, anyone may see the submission as soon as you send it.
+
+Neither choice hides your submission from server operators. Earlier submissions keep their existing rules. An older Android client cannot choose reviewers-only access.
+
 **Interrupted?** Return to **Report** or tap **Continue** at the top of Feed. The app keeps the draft in memory. Closing the app process can erase it.
 
-The server returns a report number when it accepts your submission. On the 0.5.0 Render configuration, a moderator must approve publication. Local development servers can disable review. If the connection drops before you see a number, check **My reports** before sending again.
+The server returns a report number when it accepts your submission. On the Render test configuration, a moderator must approve publication. Local development servers can disable review. If the connection drops before you see a number, check **My reports** before sending again.
 
 ## Track a report
 
 - Tap **My reports** on the receipt or tap a numbered alert. Both open the matching status.
-- In **You → My reports**, enter a number like `#42`, area or category. Filter the latest 50 submissions by **Pending**, **Public** or **Hidden**. Older alerts can outlast a report.
+- In **You → My reports**, enter a number like `#42`, area or category. Filter the latest 50 submissions by **Pending**, **Public**, **Hidden** or **Reviewers only** when available. Older alerts can outlast a report.
 - To find a public report, tap an area, category or office in **Explore**, or search **Feed** with words like `Delhi hospital`. Use **Filters** for status, saved items or photos. Searches run on your device. Tap **Load older reports** to search another page.
 
 To remove a report, tap **Withdraw** and confirm. This removes the report and discussion and schedules the photo for deletion. People may still have copies they saved earlier.

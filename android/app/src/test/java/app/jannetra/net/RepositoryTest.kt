@@ -302,4 +302,25 @@ class RepositoryTest {
         assertTrue(repo.reports.value.isEmpty())
         assertNull(repo.sync.value.feedIssue)
     }
+
+    @Test fun privateRetryNeverFallsBackToPublication() = runBlocking {
+        val repo = backend { 404 to "{}" }
+        val restricted = draft.copy(privateOnly = true, commentsOpen = true, freshAlias = false)
+        repeat(2) { assertTrue(repo.create(restricted) is SubmissionResult.Failed) }
+        assertEquals(List(2) { "/v1/private-reports" }, requests.map { it.path() })
+        val first = requests.first().payload()
+        assertEquals(first, requests.last().payload())
+        assertFalse(first.commentsOpen)
+        assertTrue(first.freshAlias)
+        assertTrue(repo.create(restricted.copy(privateOnly = false)) is SubmissionResult.Failed)
+        assertEquals("/v1/reports", requests.last().path())
+        assertNotEquals(first.requestId, requests.last().payload().requestId)
+    }
+
+    @Test fun reviewerOnlyReportsNeverOfferAnAppealForPublication() {
+        val row = """{"id":1,"city":"Delhi","category":"Other","status":0,"hidden":1,"reviewed":1,"revision":2,"appeal":0}"""
+        assertTrue(Net.json.decodeFromString<app.jannetra.data.Submission>(row).canAppeal)
+        val restricted = row.dropLast(1) + ""","privateOnly":true}"""
+        assertFalse(Net.json.decodeFromString<app.jannetra.data.Submission>(restricted).canAppeal)
+    }
 }

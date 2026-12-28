@@ -1,6 +1,6 @@
 # Contributor task briefs
 
-These tasks describe proposed work after Android 0.6.0 and server 0.5.0. They can be used as issue drafts or prompts for a coding assistant. Start with the [contribution guide](../CONTRIBUTING.md) and [public launch requirements](COMMUNITY.md#public-launch-blockers). Use a local checkout and fictional fixtures. Never paste secrets, private reports, database snapshots or real photos into a tool.
+These tasks describe proposed work after Android 0.7.0 and server 0.7.0. They can be used as issue drafts or prompts for a coding assistant. Start with the [contribution guide](../CONTRIBUTING.md) and [public launch requirements](COMMUNITY.md#public-launch-blockers). Use a local checkout and fictional fixtures. Never paste secrets, private reports, database snapshots or real photos into a tool.
 
 ## 1. Individual moderator access
 

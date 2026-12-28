@@ -1,3 +1,4 @@
+import { purgeLeads } from './leads.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID, createHash } from 'node:crypto';
@@ -82,6 +83,10 @@ test('automatic migration, recovery and SQLite snapshot import', { skip: !proces
     VALUES(42,'owner','example','Delhi','Other','Today','title','sample',1,?,1)`,id);
   await source.run("UPDATE reports SET reviewed=1,appeal=1,review_reason='privacy' WHERE id=42");
   await source.run("INSERT INTO alerts(user_id,text,created_at) VALUES('owner','notice',0)");
+  await source.run(`INSERT INTO reports(id,user_id,alias,city,category,when_text,title,body,created_at,private_only,hidden,comments_open)
+    VALUES(41,'owner','demo','Delhi','Other','Today','title','sample',1,1,1,0)`);
+  await source.run(`INSERT INTO agent_leads(id,agent,request_id,fingerprint,payload,created_at)
+    VALUES(?,'demo',?,'hash','{}',?)`,randomUUID(),randomUUID(),Date.now());
   await source.close();
   let dest = await openStore(env);
   await assert.rejects(importSnapshot(file,srcPhotos,dest,destPhotos), /missing or damaged/);
@@ -89,14 +94,18 @@ test('automatic migration, recovery and SQLite snapshot import', { skip: !proces
   await srcPhotos.put(id+'.jpg',bytes);
   await destPhotos.put(id+'.jpg',bytes);
   const counts = await importSnapshot(file,srcPhotos,dest,destPhotos);
-  assert.equal(counts.reports,1);
+  assert.equal(counts.reports,2);
+  assert.equal(counts.agent_leads,1);
   assert.equal(counts.alerts,1);
   await dest.close();
   dest = await openStore(env);
   t.after(() => dest.close());
   await assert.rejects(importSnapshot(file,srcPhotos,dest,destPhotos), /empty/);
-  assert.equal((await dest.get('SELECT count(*) n FROM schema_migrations')).n,3);
+  assert.equal((await dest.get('SELECT count(*) n FROM schema_migrations')).n,5);
   assert.equal((await dest.get("SELECT nextval('reports_id_seq') AS n")).n,43);
+  assert.equal((await dest.get('SELECT private_only FROM reports WHERE id=41')).private_only,1);
+  await assert.rejects(dest.run('UPDATE reports SET hidden=0 WHERE id=41'), /check constraint/);
+  assert.equal((await dest.get('SELECT count(*) n FROM agent_leads')).n,1);
   await assert.rejects(dest.transaction(async () => {
     await dest.run('DELETE FROM reports');
     throw new Error('simulate interrupted write');
@@ -106,4 +115,19 @@ test('automatic migration, recovery and SQLite snapshot import', { skip: !proces
   assert.deepEqual(await dest.get('SELECT hidden,appeal,review_reason FROM reports WHERE id=42'),
     {hidden:1,appeal:1,review_reason:'privacy'});
   assert.deepEqual(await destPhotos.get(id+'.jpg'),bytes);
+});
+
+test('private constraints, expiry and cleanup leave current leads intact', async t => {
+  const db = await openStore({ DB_FILE: ':memory:' });
+  t.after(() => db.close());
+  await db.run("INSERT INTO users(id,alias,created_at) VALUES('author','demo',0)");
+  await db.run(`INSERT INTO reports(user_id,alias,city,category,when_text,title,body,created_at,private_only,hidden,comments_open)
+    VALUES('author','test','Delhi','Other','Today','text','test',1,1,1,0)`);
+  await assert.rejects(db.run('UPDATE reports SET hidden=0'));
+  await assert.rejects(db.run('UPDATE reports SET comments_open=1'));
+  for (const age of [29, 31])
+    await db.run(`INSERT INTO agent_leads(id,agent,request_id,fingerprint,payload,created_at)
+      VALUES(?,'demo',?,'hash','{}',?)`, randomUUID(), randomUUID(), Date.now() - age * 86400000);
+  assert.equal((await purgeLeads(db)).changes, 1);
+  assert.equal((await db.get('SELECT count(*) n FROM agent_leads')).n, 1);
 });

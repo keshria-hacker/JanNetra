@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import Database from 'better-sqlite3';
 
 export function openDb(file) {
@@ -54,6 +55,8 @@ export function openDb(file) {
   addColumn('reports', 'review_reason', 'TEXT');
   addColumn('reports', 'appeal', 'INTEGER NOT NULL DEFAULT 0 CHECK (appeal IN (0,1,2))');
   db.exec('CREATE INDEX IF NOT EXISTS reports_appeals ON reports(id DESC) WHERE appeal=1');
+  addColumn('reports', 'private_only', `INTEGER NOT NULL DEFAULT 0
+    CHECK (private_only=0 OR (private_only=1 AND hidden=1 AND comments_open=0 AND appeal=0))`);
   addColumn('reports', 'request_id', 'TEXT');
   db.pragma('secure_delete = ON');
   db.exec(`
@@ -75,5 +78,6 @@ export function openDb(file) {
     CREATE TRIGGER IF NOT EXISTS recount_flag AFTER DELETE ON flags
       BEGIN UPDATE reports SET flags=max(0, flags-1) WHERE id=OLD.report_id; END;
   `);
+  db.exec(readFileSync(new URL('./migrations/005-leads.sql', import.meta.url), 'utf8'));
   return db;
 }

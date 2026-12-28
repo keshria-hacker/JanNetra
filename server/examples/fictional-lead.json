@@ -1,0 +1,9 @@
+{
+  "requestId": "de24d188-1f84-4b90-ac3d-22df60f3b30a",
+  "category": "procurement",
+  "sourceUrl": "https://example.org/fictional/budget.pdf",
+  "sourceDate": "2025-03-20",
+  "locator": "Table 2, line 3 and Appendix A",
+  "observation": "In this fictional budget, the table lists twelve benches and the appendix lists ten for the same park.",
+  "uncertainty": "An amendment or a difference in dates could explain the two quantities."
+}

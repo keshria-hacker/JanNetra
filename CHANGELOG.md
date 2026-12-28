@@ -2,6 +2,14 @@
 
 These entries describe changes in the source. A version listed here may not be deployed or available as a signed GitHub Release. [Test installation](README.md#install-on-your-phone) · [Server checks](docs/CLOUD.md#match-the-server-to-the-app)
 
+## 0.7.0 · Android and community server test build
+
+Android version code 10. Use fictional material only. [Pilot readiness and research](docs/REAL_CASES.md)
+
+- Choose **Reviewers only** or **Allow publication** in English or Hindi. Private reports stay off the public feed, including their photos. Record outcomes in the review desk and track them in **My reports**.
+- Added a disabled-by-default [AI inbox](docs/AI_LEADS.md) with per-source access, review stages, private outcomes and 30-day expiry. The example client validates locally unless explicitly told to send.
+- Upgrade the backend and admin desk together. Database changes preserve existing report behavior. Older clients submit publication-eligible reports. A new Android client never redirects a private report to the older endpoint.
+
 ## 0.6.0 · Android test build
 
 Android version code 9. Works with server 0.5.0. No server, permission or database changes.

@@ -1,6 +1,8 @@
 # Security and privacy during testing
 
-JanNetra Android 0.6.0 and server 0.5.0 are under development. The public test service is unsuitable for real accusations, confidential documents or emergencies. There is no guaranteed response time or supported production release.
+JanNetra Android 0.7.0 and server 0.7.0 are under development. The public test service is unsuitable for real accusations, confidential documents or emergencies. There is no guaranteed response time or supported production release.
+
+The [private review path](docs/REAL_CASES.md) limits publication through the application. It cannot stop a compromised operator or a reviewer copying information. The optional [AI inbox](docs/AI_LEADS.md) accepts untrusted text. Keep it disabled on shared demos. Never send private submissions to AI services.
 
 ## If you find a security issue
 

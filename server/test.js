@@ -1,3 +1,4 @@
+import { checkLeads } from './lead-tests.js';
 import sharp from 'sharp';
 import { build as createServer } from './server.js';
 import pg from 'pg';
@@ -122,6 +123,49 @@ assert.equal((await j('GET', '/v1/reports?city=Delhi&city=Mumbai', null, p2.acce
 
 const upload = async (u) => { const f = new FormData(); f.append('file', new Blob([jpeg], { type: 'image/jpeg' }), 'x.jpg');
   return (await fetch(base + '/v1/media', { method: 'POST', headers: { authorization: `Bearer ${u.accessToken}` }, body: f })).json(); };
+// This server publishes ordinary reports immediately. A restricted one must stay hidden throughout.
+{
+  const owner = await user(), photo = await upload(owner);
+  const team = { 'x-admin-key': 'adm' };
+  const draft = { city: 'Delhi', category: 'Police', whenText: 'Today', body: 'Fictional yellow lighthouse for testing.',
+    requestId: randomUUID(), mediaId: photo.mediaId, freshAlias: false, commentsOpen: true };
+  const send = () => j('POST', '/v1/private-reports', draft, owner.accessToken);
+  assert.equal((await j('GET', '/v1/places')).d.privateReports, true);
+  const first = await send();
+  assert.equal(first.s, 201);
+  const { id, photoUrl, commentsOpen } = first.d;
+  assert.equal(commentsOpen, false);
+  assert.equal((await send()).d.id, id);
+  assert.equal((await post(owner, draft)).s, 409);
+  assert.equal((await post(owner, { privateOnly: true })).s, 400);
+  assert.equal((await post(owner, { mediaId: photo.mediaId })).s, 400);
+  const adminPath = '/admin/reports/' + id;
+  const ownPath = '/v1/me/reports/' + id;
+  const update = changes => j('POST', adminPath, changes, null, team);
+  const read = async () => (await j('GET', '/v1/me/reports', null, owner.accessToken)).d[0];
+  const pending = await read();
+  assert.equal(pending.privateOnly, true);
+  assert.equal(pending.hidden, 1);
+  assert.equal((await j('GET', '/admin/queue?show=restricted', null, null, team)).d[0].privateOnly, true);
+  assert.equal((await fetch(base + photoUrl, { headers: team })).status, 200);
+  const closed = { hidden: 1, reason: 'recorded', revision: pending.revision };
+  for (const bad of [{ hidden: 0 }, { status: 1 }, { officialResponse: 'Test' }, { reason: null }])
+    assert.equal((await update({ ...closed, ...bad })).s, 400);
+  assert.equal((await update(closed)).s, 200);
+  assert.equal((await update(closed)).s, 409);
+  const history = await read();
+  assert.equal(history.reason, 'recorded');
+  assert.equal(history.hidden, 1);
+  assert.equal((await j('POST', ownPath + '/appeal', { revision: history.revision }, owner.accessToken)).s, 409);
+  assert.equal((await j('GET', '/v1/reports?q=lighthouse', null, b.accessToken)).d.items.length, 0);
+  assert.equal((await j('GET', '/v1/stats', null, b.accessToken)).d.total, 6);
+  for (const [method, suffix] of [['GET',''], ['GET','/comments'], ['POST','/confirm'], ['POST','/flag']])
+    assert.equal((await j(method, '/v1/reports/' + id + suffix, null, b.accessToken)).s, 404);
+  assert.equal((await fetch(base + photoUrl)).status, 404);
+  assert.equal((await j('DELETE', ownPath, null, owner.accessToken)).s, 204);
+  assert.equal((await fetch(base + photoUrl, { headers: team })).status, 404);
+  ok('reviewers-only reports and photos stay private through retries, moderation and withdrawal');
+}
 const p3 = await user(), ph = await upload(p3), withPhoto = (await post(p3, { mediaId: ph.mediaId })).d;
 await j('POST', `/admin/reports/${withPhoto.id}`, { hidden: 1 }, null, { 'x-admin-key': 'adm' });
 assert.equal((await fetch(base + withPhoto.photoUrl)).status, 404);
@@ -352,4 +396,7 @@ await cloud.close();
 ok('cloud test health, moderation gate and private defaults');
 ok('review-first visibility, minimized queue, validation and ban');
 
+assert.equal((await app.inject({ method: 'POST', url: '/v1/agent-leads', payload: {} })).statusCode, 404);
+await checkLeads(build, dir);
+ok('opt-in lead inbox, agent isolation, private transitions, data removal, validation and rate limits');
 await app.close(); console.log('\nall server tests passed');

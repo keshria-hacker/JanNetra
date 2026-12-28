@@ -1,4 +1,5 @@
 """Browser smoke test. Runs against a fresh, temporary, loopback-only SQLite server."""
+import hashlib, json
 import os
 import secrets
 import shutil
@@ -8,7 +9,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
 
-def exercise(folder, url, key):
+def exercise(folder, url, key, agent_key):
     with sync_playwright() as pw:
         browser = pw.chromium.launch_persistent_context(str(Path(folder, "profile")), executable_path=shutil.which("chromium"))
         api = pw.request.new_context(base_url=url)
@@ -88,7 +89,7 @@ def exercise(folder, url, key):
         assert appeal.ok
         t.click("#counts button:nth-child(2)")
         t.click(".entry[data-id='3']")
-        expect(t.locator(".notice")).to_contain_text("independently")
+        expect(t.locator("article .notice")).to_contain_text("independently")
         t.click(".editor summary")
         t.select_option(".editor select", "1")
         t.fill("textarea", "Fictional review complete.")
@@ -159,6 +160,40 @@ def exercise(folder, url, key):
         expect(t.locator("#decision")).to_be_hidden()
         browser.set_offline(False)
         expect(t.locator("#offline")).to_be_hidden()
+        case = api.post("/v1/private-reports", headers=auth, data=data)
+        assert case.ok
+        t.select_option("#show", "restricted")
+        t.click(".entry[data-id='4']")
+        expect(t.locator("article .editor")).to_have_count(0)
+        expect(t.locator(".controls button")).to_have_count(1)
+        t.click(".controls button:text('Record outcome')")
+        t.select_option("#decision select", "recorded")
+        t.click("#decision button:last-child")
+        expect(t.locator("#message")).to_contain_text("#4 updated")
+        assert api.get("/v1/reports/4", headers=auth).status == 404
+        sample = json.loads(Path(__file__).with_name("examples").joinpath("fictional-lead.json").read_text())
+        assert api.post("/v1/agent-leads", headers={"x-agent-key": agent_key}, data=sample).ok
+        t.click("#leads")
+        t.click("#leadList summary")
+        expect(t.locator("#leadList a")).to_have_count(0)
+        expect(t.locator("#leadList")).to_contain_text(sample["observation"])
+        check("lead")
+        t.click("#leadList button")
+        expect(t.locator("#leadMessage")).to_contain_text("Moved to Checking")
+        t.set_viewport_size({"width":390,"height":844})
+        t.select_option("#leadStage", "checking")
+        t.click("#leadList summary")
+        t.select_option("#leadList select", "unconfirmed")
+        t.check("#leadList input")
+        check("mobile-lead")
+        t.click("#leadList button")
+        expect(t.locator("#leadMessage")).to_contain_text("Closed privately")
+        t.select_option("#leadStage", "closed")
+        t.click("#leadList summary")
+        expect(t.locator("#leadList")).to_contain_text("Could not confirm")
+        t.click("#leadDesk form[method=dialog] button")
+        expect(t.locator("#leadList")).to_be_empty()
+        t.set_viewport_size({"width":1200,"height":900})
         t.click("#lock")
         expect(t.locator("#welcome")).to_be_visible()
         expect(t.locator("article")).to_have_count(0)
@@ -182,8 +217,10 @@ def exercise(folder, url, key):
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as folder:
         key = secrets.token_hex(32)
+        agent_key = secrets.token_hex(32)
+        sources = [dict(name="civic-demo", digest=hashlib.sha256(agent_key.encode()).hexdigest(), hosts=["example.org"])]
         env = dict(PATH=os.environ["PATH"], DB_FILE=folder+"/test.db", UPLOAD_DIR=folder+"/photos",
-                   ADMIN_KEY=key, JWT_SECRET=secrets.token_hex(32), RENDER_TEST="1")
+                   AGENT_SOURCES=json.dumps(sources), ADMIN_KEY=key, JWT_SECRET=secrets.token_hex(32), RENDER_TEST="1")
         proc = subprocess.Popen(["node", "--input-type=module", "-e", """
             import sharp from "sharp";
             import {join} from "node:path";
@@ -194,7 +231,7 @@ if __name__ == "__main__":
         """], env=env, cwd=Path(__file__).resolve().parent, stdout=subprocess.PIPE, text=True)
         try:
             url = next(line.strip() for line in proc.stdout if line.startswith("http://127.0.0.1:"))
-            exercise(folder, url, key)
+            exercise(folder, url, key, agent_key)
         finally:
             proc.terminate()
             proc.wait()

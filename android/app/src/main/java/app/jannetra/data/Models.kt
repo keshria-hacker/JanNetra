@@ -4,9 +4,9 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class Submission(val id: Long, val city: String, val category: String, val status: Int, val hidden: Int, val reviewed: Int,
-    val reason: String? = null, val appeal: Int = -1, val revision: Long = -1) {
+    val reason: String? = null, val appeal: Int = -1, val revision: Long = -1, val privateOnly: Boolean = false) {
     // Servers before 0.4.3 omit appeal metadata. Never offer unsupported actions.
-    val canAppeal get() = hidden == 1 && reviewed == 1 && appeal == 0 && revision >= 0
+    val canAppeal get() = !privateOnly && hidden == 1 && reviewed == 1 && appeal == 0 && revision >= 0
 }
 
 @Serializable
@@ -60,6 +60,7 @@ data class NewReport(
     val evidenceHash: String?,
     val commentsOpen: Boolean,
     val freshAlias: Boolean = true,
+    val privateOnly: Boolean = false,
 ) {
     val hasPhoto get() = photoPath != null
 }

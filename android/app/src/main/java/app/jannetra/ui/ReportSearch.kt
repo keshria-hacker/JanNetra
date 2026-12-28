@@ -46,9 +46,10 @@ data class FeedFilter(
     }
 }
 
-internal enum class Visibility { Pending, Public, Hidden }
+internal enum class Visibility { Pending, Public, Hidden, Restricted }
 
 internal val Submission.visibility get() = when {
+    privateOnly -> Visibility.Restricted
     hidden == 0 -> Visibility.Public
     reviewed == 0 || appeal == 1 -> Visibility.Pending
     else -> Visibility.Hidden
