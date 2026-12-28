@@ -9,7 +9,8 @@ const val NO_PLACE = "Other city"
 
 @Serializable
 data class Places(val regions: List<String>, val currencies: List<String>,
-    val categories: List<String> = Categories, val whenOptions: List<String> = WhenOptions)
+    val categories: List<String> = Categories, val whenOptions: List<String> = WhenOptions,
+    val privateReports: Boolean = false)
 
 private val suffix = Regex(""" \(([A-Z]{2})\)$""")
 fun regionCode(place: String): String? = suffix.find(place)?.groupValues?.get(1)

@@ -291,13 +291,16 @@ fun NewReportScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit) {
                     LaunchedEffect(Unit) { go(if (badAmount) ReportStage.Details else ReportStage.Story) }
                     return@Column
                 }
+                var audience by vm.audience
+                val supported = catalog?.privateReports == true
+                val ready = audience == Audience.Public || (audience == Audience.Reviewers && supported)
                 val draft = NewReport(
                     alias = p.alias, freshAlias = freshAlias.value, city = city.value, category = category.value,
                     whenText = whenText.value, body = body.value.trim(), office = office.value.trim(),
                     amount = formattedAmount, photoPath = photoPath.value, evidenceHash = photoHash.value,
-                    commentsOpen = allowComments.value,
+                    commentsOpen = allowComments.value, privateOnly = audience == Audience.Reviewers,
                 )
-                var checked by remember(draft) { mutableStateOf(false) }
+                var checked by remember(draft, audience) { mutableStateOf(false) }
                 var previewReady by remember(draft.photoPath) { mutableStateOf(draft.photoPath == null) }
                 var previewFailed by remember(draft.photoPath) { mutableStateOf(false) }
                 Surface(color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.large) {
@@ -328,25 +331,28 @@ fun NewReportScreen(vm: AppViewModel, p: UserPrefs, onOpen: (Long) -> Unit) {
                         }
                     }
                 }
-                SectionLabel(stringResource(R.string.check_choices))
-                SwitchRow(stringResource(R.string.fresh_alias), if (freshAlias.value)
-                    stringResource(R.string.privacy_alias) else p.alias, freshAlias.value) { freshAlias.value = it }
-                SwitchRow(stringResource(R.string.allow_comments), stringResource(R.string.privacy_comments),
-                    allowComments.value) { allowComments.value = it }
+                AudienceChoices(audience, supported) { audience = it }
+                if (catalog == null) TextButton(onClick = vm::loadPlaces) { Text(stringResource(R.string.retry_places)) }
+                if (audience == Audience.Public) {
+                    SectionLabel(stringResource(R.string.check_choices))
+                    SwitchRow(stringResource(R.string.fresh_alias), if (freshAlias.value)
+                        stringResource(R.string.privacy_alias) else p.alias, freshAlias.value) { freshAlias.value = it }
+                    SwitchRow(stringResource(R.string.allow_comments), stringResource(R.string.privacy_comments),
+                        allowComments.value) { allowComments.value = it }
+                }
                 HorizontalDivider(Modifier.padding(vertical = Space.l))
                 if (PrivacyCheck.containsContact(draft.body) || PrivacyCheck.containsContact(draft.office)) {
                     Text(stringResource(R.string.possible_contact), color = MaterialTheme.colorScheme.error)
                 }
                 if (previewFailed) Hint(stringResource(R.string.photo_failed))
-                Text(stringResource(R.string.review_visibility), style = MaterialTheme.typography.titleMedium)
                 Text(stringResource(R.string.review_private), style = MaterialTheme.typography.bodyMedium)
-                Row(Modifier.fillMaxWidth().toggleable(checked, enabled = previewReady, role = Role.Checkbox,
+                Row(Modifier.fillMaxWidth().toggleable(checked, enabled = ready && previewReady, role = Role.Checkbox,
                     onValueChange = { checked = it }).heightIn(min = 48.dp).padding(vertical = Space.s),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked, onCheckedChange = null, enabled = previewReady)
+                    Checkbox(checked, onCheckedChange = null, enabled = ready && previewReady)
                     Text(stringResource(R.string.review_checked), Modifier.weight(1f).padding(start = Space.m))
                 }
-                Button(enabled = checked && previewReady, onClick = {
+                Button(enabled = ready && checked && previewReady, onClick = {
                     vm.create(draft)
                 }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(R.string.send_report)) }
             }

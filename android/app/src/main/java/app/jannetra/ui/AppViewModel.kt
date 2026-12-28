@@ -115,6 +115,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val photoPath = mutableStateOf<String?>(null)
     val photoHash = mutableStateOf<String?>(null)
     val freshAlias = mutableStateOf(true)
+    internal val audience = mutableStateOf<Audience?>(null)
     val allowComments = mutableStateOf(false)
     val draftCategory = mutableStateOf("")
     val draftCity = mutableStateOf<String?>(null)
@@ -146,6 +147,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         draftCurrency.value = null
         draftAmount.value = ""
         freshAlias.value = true
+        audience.value = null
         allowComments.value = false
         submissionIssue.value = null
         val photo = photoPath.value

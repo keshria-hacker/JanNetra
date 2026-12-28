@@ -38,6 +38,7 @@ interface Api {
     @POST("v1/auth/refresh") suspend fun refresh(@Body b: RefreshReq): AuthDto
     @GET("v1/reports/{id}") suspend fun report(@Path("id") id: Long): ReportDto
     @GET("v1/reports") suspend fun reports(@Query("before") before: Long? = null, @Query("limit") limit: Int = 20): FeedDto
+    @POST("v1/private-reports") suspend fun createPrivate(@Body b: CreateReq): ReportDto
     @POST("v1/reports") suspend fun create(@Body b: CreateReq): ReportDto
     @POST("v1/reports/{id}/confirm") suspend fun confirm(@Path("id") id: Long)
     @GET("v1/reports/{id}/comments") suspend fun comments(@Path("id") id: Long): List<CommentDto>

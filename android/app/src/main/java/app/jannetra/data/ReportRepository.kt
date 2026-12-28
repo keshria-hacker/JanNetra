@@ -69,6 +69,7 @@ class FakeReportRepository : ReportRepository {
     override suspend fun newAlias(): String? = null
 
     override suspend fun create(n: NewReport): SubmissionResult {
+        if (n.privateOnly) return SubmissionResult.Failed(RequestIssue.Incompatible)
         val r = Report(
             id = System.currentTimeMillis(),
             alias = if (n.freshAlias) Alias.create() else n.alias, city = n.city, category = n.category, whenText = n.whenText,

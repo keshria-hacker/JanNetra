@@ -288,7 +288,7 @@
     <string name="welcome_title">Speak up about corruption</string>
     <string name="welcome_sub">Describe what happened and follow the review. No name, email or phone number needed.</string>
     <string name="welcome_privacy">Before you start</string>
-    <string name="welcome_risk">A reviewer can publish your full report and photo. Leave out identifying details. The service can still link reports to your account.</string>
+    <string name="welcome_risk">Choose who can see your report before sending. Leave out identifying details. The server links reports to your account.</string>
     <string name="welcome_settings">Choose an area or change your alias</string>
     <string name="welcome_later">You can change these later in You.</string>
     <string name="guide">Guide</string>
@@ -297,7 +297,7 @@
     <string name="guide_write">Write a test report</string>
     <string name="guide_write_text">Choose a topic and time. Describe the event without names, exact addresses or identifying photos.</string>
     <string name="guide_review">Check what could become public</string>
-    <string name="guide_review_text">Operators can read your report. A moderator may publish your full text and photo. An alias cannot guarantee anonymity.</string>
+    <string name="guide_review_text">Operators can read reports. If you allow publication, anyone may see the full text and photo. An alias cannot guarantee anonymity.</string>
     <string name="guide_track">Find the decision</string>
     <string name="guide_track_text">Open My reports for your status. A hidden report may qualify for one more review. Withdraw it if it includes personal details.</string>
     <string name="guide_privacy">Screen privacy</string>
@@ -358,4 +358,13 @@
     <string name="choice_month">This month</string>
     <string name="choice_earlier">Earlier</string>
     <string name="choice_unknown">Not sure</string>
+    <string name="audience_title">Who can see this report?</string>
+    <string name="reviewers_only">Reviewers only</string>
+    <string name="reviewers_explain">Reviewers and server operators can see the report and photo. They stay out of the public feed. Comments are off.</string>
+    <string name="private_unavailable">Private reporting is unavailable on this connection. If you want privacy, stop here and try again later.</string>
+    <string name="allow_publish">Allow publication</string>
+    <string name="group_restricted">Reviewers only (%1$d)</string>
+    <string name="restricted_wait">Reviewers only · Awaiting review</string>
+    <string name="restricted_done">Reviewers only · Reviewed</string>
+    <string name="reason_recorded">A reviewer recorded this report. This does not confirm wrongdoing.</string>
 </resources>

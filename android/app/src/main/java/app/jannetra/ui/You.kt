@@ -260,7 +260,9 @@ private fun History(vm: AppViewModel, initialQuery: String = "") {
         val counts = items.groupingBy { it.visibility }.eachCount()
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
             Visibility.entries.forEach { group ->
+                if (group == Visibility.Restricted && group !in counts && selected != group) return@forEach
                 val label = when (group) {
+                    Visibility.Restricted -> R.string.group_restricted
                     Visibility.Public -> R.string.group_public
                     Visibility.Pending -> R.string.group_pending
                     Visibility.Hidden -> R.string.group_hidden
@@ -279,6 +281,7 @@ private fun History(vm: AppViewModel, initialQuery: String = "") {
             Column(Modifier.weight(1f)) {
                 Text("#${row.id}  ·  ${areaLabel(row.city)} · ${optionLabel(row.category)}", style = MaterialTheme.typography.titleMedium)
                 Text(when (row.visibility) {
+                    Visibility.Restricted -> stringResource(if (row.reviewed == 1) R.string.restricted_done else R.string.restricted_wait)
                     Visibility.Public -> stringResource(R.string.published, Status.entries[row.status.coerceIn(0, 3)].label())
                     Visibility.Pending -> stringResource(if (row.appeal == 1) R.string.appeal_pending else R.string.private_review)
                     Visibility.Hidden -> stringResource(R.string.private_hidden)
@@ -288,6 +291,7 @@ private fun History(vm: AppViewModel, initialQuery: String = "") {
         }
         if (row.hidden == 1 && row.reviewed == 1) {
             val reason = when (row.reason) {
+                "recorded" -> R.string.reason_recorded
                 "privacy" -> R.string.reason_privacy
                 "details" -> R.string.reason_details
                 "duplicate" -> R.string.reason_duplicate
