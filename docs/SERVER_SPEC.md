@@ -1,4 +1,4 @@
-# JanNetra community API 0.5.0
+# JanNetra community API 0.7.0
 
 [Local setup](../START_HERE.md#run-the-community-server) · [Cloud operations](CLOUD.md) · [Moderator walkthrough](COMMUNITY.md#moderator-walkthrough) · [Server source](../server/server.js)
 
@@ -31,6 +31,7 @@ Use [the environment template](../server/.env.example) for local development. Th
 | DB_FILE, UPLOAD_DIR | Where data is kept | ./jannetra.db, ./uploads |
 | NODE_ENV, RENDER_TEST | Production requires distinct secrets of at least 24 characters without placeholder prefixes. Production or Render test mode enforces review. Render test mode trusts one proxy hop. | Local template uses development, test mode off |
 | REQUIRE_CLOUD | Fail startup if database or hosted storage settings are missing | Off |
+| AGENT_SOURCES | Optional agent names, key digests and exact source hosts. See [private AI intake](AI_LEADS.md). | Intake disabled |
 | APK_VERSION_CODE, APK_RELEASE_TAG | Set together only for a published, signed update. See [release instructions](CLOUD.md#notify-android-testers-of-an-update). | No announcement |
 
 ## Identity and privacy
@@ -61,14 +62,15 @@ Use HTTPS outside local debug testing. Send JSON unless the route accepts a mult
 | GET /v1/me | alias, report count, confirmed count, trusted |
 | POST /v1/me/alias | New random name |
 | GET /v1/places | Public catalog of regions, currencies, categories and whenOptions. Use the exact wire values even when labels are translated. |
-| GET /v1/me/reports | Latest 50 submissions for this account. Includes id, city, category, status, hidden, reviewed, revision, reason and appeal. Appeal values are 0 (unused), 1 (pending) and 2 (completed). Reasons are private. |
+| GET /v1/me/reports | Latest 50 submissions for this account. Includes id, city, category, status, hidden, reviewed, revision, reason and appeal. Appeal values are 0 (unused), 1 (pending) and 2 (completed). Reasons are private. Restricted rows include `privateOnly: true` and cannot be appealed. |
 | POST /v1/me/reports/{id}/appeal | Send only `{"revision": 1}` using the revision from history. Returns 204 for the first eligible request by the author of a hidden reviewed report. Malformed requests return 400. Stale, duplicate, unowned and ineligible requests return 409. Refresh history if the response is lost. |
 | DELETE /v1/me/reports/{id} | Withdraw one owned submission. Returns 204 on deletion and 404 for absent or unowned IDs. |
 | DELETE /v1/me/reports | Delete all my reports |
 | DELETE /v1/me | Delete my account and everything I own |
 | GET /v1/reports?city&type&q&sort=new/top&before&limit | Visible feed. Default 20, maximum 50. Only `sort=new` pages with `nextCursor` passed as `before`. `sort=top` orders by confirmations. |
 | GET /v1/reports/{id} | One visible report. Hidden and missing items return 404. |
-| POST /v1/reports | Create. Needs city, category, whenText, body (20 to 500). Optional office, amount, mediaId, commentsOpen, freshAlias and per-account requestId (a UUID for idempotent retries) |
+| POST /v1/private-reports | Same input as below. Always hidden with comments off and a fresh alias. Requires 0.7.0. |
+| POST /v1/reports | Create a publication-eligible report. Needs city, category, whenText, body (20 to 500). Optional office, amount, mediaId, commentsOpen, freshAlias and per-account requestId (a UUID for idempotent retries) |
 | POST /v1/reports/{id}/confirm | "I saw this too". Once per account. Not on your own report |
 | GET, POST /v1/reports/{id}/comments | Read up to 200 in ID order. Send `text` of 1–300 characters when comments are enabled. |
 | POST /v1/reports/{id}/flag | Report abuse. Only unreviewed reports can be auto-hidden at the configured age and count thresholds |
@@ -84,14 +86,14 @@ Use HTTPS outside local debug testing. Send JSON unless the route accepts a mult
 | POST /admin/session | Requires `x-admin-key`. Returns an opaque token and lifetime in milliseconds. Limited to 10 requests per minute per IP. |
 | DELETE /admin/session | Revokes the presented `x-admin-session` token. Returns 204 even when already invalid. |
 | GET /admin/counts | Totals for needs review, second reviews, flagged and published. Counts overlap. Requires moderator access. |
-| GET /admin/queue | Up to 25 rows by descending ID. Use show=todo, appeals, flagged, visible, hidden or all and before=ID. An optional id=ID narrows the selected view. Requires moderator access. |
+| GET /admin/queue | Up to 25 rows by descending ID. Use show=todo, appeals, flagged, visible, restricted, hidden or all and before=ID. An optional id=ID narrows the selected view. Requires moderator access. |
 | POST /admin/reports/{id} {revision, status 0-3, hidden 0/1, officialResponse, reason} | Desk sessions, production and Render test require the current revision. Hiding requires a private reason (privacy, details, duplicate, scope or safety). Omit reason when publishing or saving details. Saving details alone leaves a second review pending. Publication, hiding or banning the author closes it. Publication clears the reason. |
 | POST /admin/reports/{id}/ban {revision} | Ban via report without disclosing the account ID. Desk sessions, production and Render test require the current revision. |
 | POST /admin/users/{id}/ban | Ban the account and hide its reports. Requires the admin key. Desk sessions cannot use this direct account route. |
 
 ### Example submission
 
-Use this fictional JSON with `POST /v1/reports` on your own 0.5.0 test instance. Generate a new UUID per new report. Keep it unchanged when retrying that report.
+Use this fictional JSON with `POST /v1/reports` on your own 0.7.0 test instance. Generate a new UUID per new report. Keep it unchanged when retrying that report.
 
 ```json
 {
@@ -108,7 +110,15 @@ Use this fictional JSON with `POST /v1/reports` on your own 0.5.0 test instance.
 
 A new submission returns 201. A valid retry for the same account and existing request ID returns the existing report with 200. A receipt does not imply publication. Check `GET /v1/me/reports` before resubmitting after a timeout.
 
-Android starts with comments off and a fresh alias. A direct API client must explicitly send `commentsOpen: false` and `freshAlias: true` for that behavior. Omitting the fields enables comments and reuses the account alias.
+Android starts with comments off and a fresh alias. On the ordinary route a direct API client must explicitly send `commentsOpen: false` and `freshAlias: true` for that behavior. Omitting the fields enables comments and reuses the account alias.
+
+### Publication consent and AI intake
+
+Check `GET /v1/places` for `privateReports: true`. Choose the route before uploading a photo. Never retry a private submission on the ordinary route. Both endpoints reject a `privateOnly` input field. Using an existing request ID across audiences returns 409. Legacy reports keep their previous behavior. A publication-eligible submission may be immediately public on a development server.
+
+The admin queue includes `privateOnly`. For restricted rows submit only the current revision, `hidden: 1` and a private reason such as `recorded` using the report moderation endpoint. No public status, response or publication is allowed. The database enforces hidden visibility, closed comments and no appeal for these rows.
+
+The [AI lead contract](AI_LEADS.md) covers optional `POST /v1/agent-leads`, moderator-only `GET /admin/leads` and `POST /admin/leads/{id}`. This inbox is independent of reports.
 
 ### Status, visibility and failures
 

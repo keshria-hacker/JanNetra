@@ -27,6 +27,12 @@ Some browsers offer only a shortcut or bookmark. The same features work in a reg
 
 For local development, [start the test server](../START_HERE.md#run-the-community-server) and open [the desk on that computer](http://127.0.0.1:8787/admin). On a phone, localhost points to the phone itself. Never enter an admin key on a plain HTTP network address. Keep private deployment restrictions in place.
 
+## Private review in 0.7.0
+
+**View → Reviewers only** shows reports whose authors withheld permission to publish. Select a report and use **Record outcome**. Choose **Reviewed privately** or a specific reason. Only the author and review team see this decision. The server rejects publication, public status changes and official responses for these reports. They stay separate from hidden reports eligible for a second review. Never copy private material into another report.
+
+**AI leads** opens a separate private inbox. Intake is disabled unless an operator configures approved sources. Open a new lead, select **Start checking**, then change the stage to **Checking** to finish. Check the original independently. Close unsafe leads with **Unsafe** to remove the submitted content. [Verification and retention guide](AI_LEADS.md#human-verification-and-retention)
+
 ## Review one report
 
 **Find it.** Choose **Needs review**, **Second reviews**, **Flagged** or **Published**. Counts overlap. Use **View** for private and hidden reports or all reports. To look up an exact report across all views, enter its number without the # and choose **Find**. **Refresh** reloads the current view. **Load older reports** fetches up to 25 more.
